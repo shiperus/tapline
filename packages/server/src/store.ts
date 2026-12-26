@@ -46,4 +46,10 @@ export class ExchangeStore extends EventEmitter {
       response: ex.response ? { ...ex.response, body: undefined } : undefined,
     }));
   }
+
+  clear() {
+    this.items.clear()
+    this.emit('event', { type: 'cleared' })
+  }
+
 }

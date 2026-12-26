@@ -1,6 +1,7 @@
 ﻿import * as mockhttp from 'mockttp'
 import { loadOrCreateCA } from './ca.js'
 import { ExchangeStore } from './store.js'
+import Fastify from 'fastify';
 
 const ca = await loadOrCreateCA('./data/ca')
 const proxy = mockhttp.getLocal({https: {key: ca.key, cert: ca.cert}})
@@ -46,3 +47,34 @@ await proxy.on('abort', (resp) => {
 })
 await proxy.start(8000)
 console.log('Proxy listening on :8000');
+
+const app = Fastify();
+
+app.get('/api/v1/health', async () => ({ ok: true, proxyPort: 8000 }));
+
+app.get('/api/v1/exchanges', async (req) => {
+    const { limit } = req.query as { limit?: string };
+    return store.list(limit ? Number(limit) : 500);
+});
+
+app.get('/api/v1/exchanges/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const ex = store.get(id);
+    if (!ex) return reply.code(404).send({ error: 'not_found' });
+    return ex;
+});
+
+app.delete('/api/v1/exchanges', async () => {
+    store.clear();
+    return { ok: true };
+});
+
+app.get('/ca.pem', async (_req, reply) => {
+    return reply
+        .type('application/x-pem-file')
+        .header('content-disposition', 'attachment; filename="violet-tap-ca.pem"')
+        .send(ca.cert);
+});
+
+await app.listen({ port: 8080, host: '0.0.0.0' });
+console.log('API on http://localhost:8080');
