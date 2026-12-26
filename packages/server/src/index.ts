@@ -1,7 +1,8 @@
 ﻿import * as mockhttp from 'mockttp'
 import { loadOrCreateCA } from './ca.js'
-import { ExchangeStore } from './store.js'
+import { ExchangeStore, stripBodies } from './store.js'
 import Fastify from 'fastify';
+import websocket from '@fastify/websocket';
 
 const ca = await loadOrCreateCA('./data/ca')
 const proxy = mockhttp.getLocal({https: {key: ca.key, cert: ca.cert}})
@@ -49,6 +50,7 @@ await proxy.start(8000)
 console.log('Proxy listening on :8000');
 
 const app = Fastify();
+await app.register(websocket);
 
 app.get('/api/v1/health', async () => ({ ok: true, proxyPort: 8000 }));
 
@@ -68,6 +70,19 @@ app.delete('/api/v1/exchanges', async () => {
     store.clear();
     return { ok: true };
 });
+
+const sockets = new Set<any>();
+app.get('/api/v1/events', {websocket: true}, (socket) => {
+    sockets.add(socket)
+    socket.on('close', () => sockets.delete(socket))
+})
+
+store.on('event', (ev) => {
+    const msg = JSON.stringify(ev.exchange ? { ...ev, exchange: stripBodies(ev.exchange) } : ev);
+    sockets.forEach((socket) => {
+        if (socket.readyState === socket.OPEN) socket.send(msg);
+    })
+})
 
 app.get('/ca.pem', async (_req, reply) => {
     return reply

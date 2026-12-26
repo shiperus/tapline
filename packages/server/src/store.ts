@@ -53,3 +53,11 @@ export class ExchangeStore extends EventEmitter {
   }
 
 }
+
+export function stripBodies(ex: Exchange): Exchange {
+  return {
+    ...ex,
+    request: { ...ex.request, body: undefined },
+    response: ex.response ? { ...ex.response, body: undefined } : undefined,
+  };
+}
