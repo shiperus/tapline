@@ -19,6 +19,7 @@
     "typescript": "^7.1.2"
   },
   "dependencies": {
+    "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
     "fastify": "^5.12.10",
     "mockttp": "^4.8.0"

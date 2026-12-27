@@ -3,6 +3,10 @@ import { loadOrCreateCA } from './ca.js'
 import { ExchangeStore, stripBodies } from './store.js'
 import Fastify from 'fastify';
 import websocket from '@fastify/websocket';
+import fastifyStatic from '@fastify/static';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const ca = await loadOrCreateCA('./data/ca')
 const proxy = mockhttp.getLocal({https: {key: ca.key, cert: ca.cert}})
@@ -91,5 +95,22 @@ app.get('/ca.pem', async (_req, reply) => {
         .send(ca.cert);
 });
 
+const here = path.dirname(fileURLToPath(import.meta.url));   // folder of this file
+const webDist = path.resolve(here, '../../web/dist');
+
+if (existsSync(webDist)) {
+  await app.register(fastifyStatic, { root: webDist });
+} else {
+  app.get('/', async () => ({ msg: 'UI not built yet: run pnpm -F @violet-tap/web build' }));
+}
+
 await app.listen({ port: 8080, host: '0.0.0.0' });
 console.log('API on http://localhost:8080');
+
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(sig, async () => {
+    await proxy.stop();
+    await app.close();
+    process.exit(0);
+  });
+}
