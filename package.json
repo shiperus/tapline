@@ -1,12 +1,12 @@
 {
-  "name": "violet-tap",
+  "name": "tapline",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "pnpm -F @violet-tap/web build && pnpm -F @violet-tap/server build",
-    "start": "pnpm -F @violet-tap/server start"
+    "build": "pnpm -F @tapline/web build && pnpm -F @tapline/server build",
+    "start": "pnpm -F @tapline/server start"
   },
   "keywords": [],
   "type": "commonjs",

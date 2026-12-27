@@ -19,7 +19,7 @@ export async function loadOrCreateCA(dir: string): Promise<CA>{
         return {key, cert}
     } catch {
         await fs.mkdir(dir, {recursive: true, mode: 0o700})
-        const ca = await generateCACertificate({ subject:{commonName: 'Violet Tap CA', organizationName: 'Violet Tap'} });
+        const ca = await generateCACertificate({ subject:{commonName: 'Tapline CA', organizationName: 'Tapline'} });
         await fs.writeFile(keyPath, ca.key, {mode: 0o600})
         await fs.writeFile(cerPath, ca.cert)
         return ca

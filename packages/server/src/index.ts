@@ -91,7 +91,7 @@ store.on('event', (ev) => {
 app.get('/ca.pem', async (_req, reply) => {
     return reply
         .type('application/x-pem-file')
-        .header('content-disposition', 'attachment; filename="violet-tap-ca.pem"')
+        .header('content-disposition', 'attachment; filename="tapline-ca.pem"')
         .send(ca.cert);
 });
 
@@ -101,7 +101,7 @@ const webDist = path.resolve(here, '../../web/dist');
 if (existsSync(webDist)) {
   await app.register(fastifyStatic, { root: webDist });
 } else {
-  app.get('/', async () => ({ msg: 'UI not built yet: run pnpm -F @violet-tap/web build' }));
+  app.get('/', async () => ({ msg: 'UI not built yet: run pnpm -F @tapline/web build' }));
 }
 
 await app.listen({ port: 8080, host: '0.0.0.0' });
