@@ -45,38 +45,44 @@ function prettyBody(body?: string) {
   try { return JSON.stringify(JSON.parse(body), null, 2); } catch { return body; }
 }
 
-function DetailPanel({ ex }: { ex: Exchange }) {
+function DetailPanel({ ex, onClose }: { ex: Exchange, onClose: () => void }) {
   const [tab, setTab] = useState<'headers' | 'body'>('headers');
   return (
     <>
-      <div className="head">
-        <span className={`m m-${ex.request.method.toLowerCase()}`}>{ex.request.method}</span>
-        <span className={statusClass(ex.response?.status)}>
-          {ex.response ? `${ex.response.status} ${ex.response.statusText}` : ex.state}
-        </span>
-        <span className="muted">{fmtTime(ex.timing.durationMs)}</span>
-        <div className="url">{ex.request.url}</div>
-      </div>
-      
-      <div className="tabs">
-        <button className={tab === 'headers' ? 'on' : ''} onClick={() => setTab('headers')}>Headers</button>
-        <button className={tab === 'body' ? 'on' : ''} onClick={() => setTab('body')}>Body</button>
-      </div>
+      <section className='detail'>
+        <div className="head">
+          <span className={`m m-${ex.request.method.toLowerCase()}`}>{ex.request.method}</span>
+          <span className={statusClass(ex.response?.status)}>
+            {ex.response ? `${ex.response.status} ${ex.response.statusText}` : ex.state}
+          </span>
+          <span className="muted">{fmtTime(ex.timing.durationMs)}</span>
+          <button type="button" className="close" aria-label="Close" onClick={onClose}>
+            ✕
+          </button>
+          <div className="url">{ex.request.url}</div>
+        </div>
+        
+        <div className="tabs">
+          <button className={tab === 'headers' ? 'on' : ''} onClick={() => setTab('headers')}>Headers</button>
+          <button className={tab === 'body' ? 'on' : ''} onClick={() => setTab('body')}>Body</button>
+        </div>
 
-      {tab === 'headers' ? (
-        <>
-          <h3>Request</h3>
-          <Headers list={ex.request.headers} />
-          <h3>Response</h3>
-          {ex.response ? <Headers list={ex.response.headers} /> : <p className="muted">Waiting for response…</p>}
-        </>
-      ) : (
-        <>
-          {ex.request.body && (<><h3>Request body</h3><pre>{prettyBody(ex.request.body)}</pre></>)}
-          <h3>Response body</h3>
-          {ex.response ? <pre>{prettyBody(ex.response.body)}</pre> : <p className="muted">Waiting for response…</p>}
-        </>
-      )}
+        {tab === 'headers' ? (
+          <>
+            <h3>Request</h3>
+            <Headers list={ex.request.headers} />
+            <h3>Response</h3>
+            {ex.response ? <Headers list={ex.response.headers} /> : <p className="muted">Waiting for response…</p>}
+          </>
+        ) : (
+          <>
+            {ex.request.body && (<><h3>Request body</h3><pre>{prettyBody(ex.request.body)}</pre></>)}
+            <h3>Response body</h3>
+            {ex.response ? <pre>{prettyBody(ex.response.body)}</pre> : <p className="muted">Waiting for response…</p>}
+          </>
+        )}
+      </section>
+      
     </>
   );
 }
@@ -163,10 +169,7 @@ export default function App() {
           </tbody>
         </table>
       </div>
-
-      <section className='detail'>
-        {detail ? <DetailPanel ex={detail} /> : <p className="empty"> Select a request to inspect it.</p>}
-      </section>
+      {detail && <DetailPanel ex={detail} onClose={() => setDetail(undefined)}  />}
     </div>
   
   );
