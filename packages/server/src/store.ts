@@ -8,6 +8,7 @@ export interface Exchange {
   id: string;
   clientIp?: string;
   source?: string;
+  mock?: string;
   request: { method: string; url: string; headers: Header[]; bodySize: number; body?: string };
   response?: { status: number; statusText: string; headers: Header[]; bodySize: number; body?: string };
   timing: { start: number; durationMs?: number };

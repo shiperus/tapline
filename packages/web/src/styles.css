@@ -187,3 +187,41 @@ pre {
   border: 1px solid var(--ctrl); border-radius: 8px;
   background: var(--code); color: var(--text); font: 12px var(--mono);
 }
+
+/* ---------- Mock rules ---------- */
+.mocks { flex: 1; min-height: 0; overflow: auto; padding: 24px 20px; }
+.mocks h1 { margin: 0 0 6px; font-size: 24px; }
+.mocks h2 { margin: 0; font-size: 16px; }
+.mocks h2 .muted { margin-left: 8px; font-size: 12px; font-weight: 400; }
+.mocks p { margin: 0; }
+.mocks-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; }
+.mocks-cols { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.mocks section { flex: 2 1 380px; min-width: 0; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.mocks section:first-child { flex: 3 1 560px; display: grid; gap: 12px; }
+.mocks form { display: grid; gap: 14px; }
+
+.rule { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.rule.editing { border-color: var(--accent); }
+.rule-main { flex: 1 1 220px; min-width: 0; display: grid; gap: 4px; }
+.rule-main code { font-family: var(--mono); color: var(--muted); word-break: break-all; }
+.rule-status { min-width: 90px; display: grid; gap: 4px; font-size: 12px; }
+
+.switch { display: flex; width: 40px; height: 24px; padding: 2px; border: 1px solid var(--muted); border-radius: 999px; background: var(--btn); }
+.switch span { width: 18px; height: 18px; border-radius: 50%; background: var(--muted); }
+.switch[aria-checked="true"] { justify-content: flex-end; background: var(--accent); border-color: var(--accent); }
+.switch[aria-checked="true"] span { background: var(--bg); }
+
+.fields { display: flex; flex-wrap: wrap; gap: 12px; }
+.grow { flex: 1 1 120px; }
+.mocks label { display: grid; gap: 6px; min-width: 0; font-size: 12px; color: var(--muted); }
+.mocks input, .mocks select, .mocks textarea {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--ctrl); border-radius: 8px;
+  background: var(--code); color: var(--text); font: 12px/1.5 var(--mono);
+}
+.mocks textarea { resize: vertical; }
+.note { padding: 10px 12px; border-radius: 8px; background: var(--sel); font-size: 12px; }
+.error { color: var(--delete); }
+.action.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.action.danger { color: var(--delete); }
+
+.badge { margin-left: 6px; padding: 2px 6px; border-radius: 4px; background: var(--sel); color: var(--accent); font: 700 10px var(--mono); }

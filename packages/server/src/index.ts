@@ -13,6 +13,7 @@ import { listDevices, startIntercept, stopIntercept, sendCert, openUrl } from '.
 import { randomUUID } from 'node:crypto';
 import { relayFor, sourceOf } from './sources.js';
 import { launchChrome } from './browser.js';
+import { MockStore, mockResponse } from './mocks.js';
 
 const PROXY_PORT = Number(process.env.TAPLINE_PROXY_PORT ?? 8000);
 const UI_PORT    = Number(process.env.TAPLINE_UI_PORT ?? 8080);
@@ -23,6 +24,7 @@ const proxy = mockhttp.getLocal({https: {key: ca.key, cert: ca.cert}})
 const store = new ExchangeStore()
 type CertResult = 'ok' | 'cert_not_trusted' | 'cert_check_timeout';
 const certChecks = new Map<string, (result: CertResult) => void>();
+const mocks = new MockStore(path.join(DATA_DIR, 'mocks.json'))
 
 await proxy.forGet(/^https:\/\/\w+\.tapline\.check\//).always()
     .thenReply(200, 'Tapline is connected and its certificate works.');
@@ -42,7 +44,11 @@ async function checkCert(serial: string): Promise<CertResult> {
         certChecks.delete(host);
     }
 }
-
+await proxy.forAnyRequest().matching((req) => !!mocks.find(req)).always()
+    .thenCallback(async (req) => {
+        const rule = mocks.find(req);
+        return rule ? mockResponse(rule, req) : { statusCode: 503, body: 'This mock rule was just removed. Try again.' };
+    });
 await proxy.forAnyRequest().thenPassThrough()
 await proxy.forAnyWebSocket().thenPassThrough()
 await proxy.on('request', async (req) => {
@@ -55,6 +61,7 @@ await proxy.on('request', async (req) => {
     id: req.id,
     clientIp: req.remoteIpAddress,
     source: sourceOf(req.remoteIpAddress, req.remotePort),
+    mock: mocks.find(req)?.name,
     request: { method: req.method, url: req.url, headers: req.rawHeaders as [string, string][], bodySize: req.body.buffer.length },
     timing: { start: req.timingEvents.startTime },
     state: 'pending',
@@ -206,6 +213,25 @@ app.post('/api/v1/browser', async (req, reply) => {
         console.error(e);
         return reply.code(500).send({ error: 'launch_failed' });
     }
+});
+
+app.get('/api/v1/mocks', async () => mocks.list());
+
+app.route({
+    method: ['POST', 'PUT', 'DELETE'],
+    url: '/api/v1/mocks/:id?',
+    handler: async (req, reply) => {
+        const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip);
+        if (!local || req.headers['x-tapline'] !== '1') return reply.code(403).send({ error: 'forbidden' });
+
+        const { id = '' } = req.params as { id?: string };
+        if (req.method === 'DELETE') mocks.remove(id);
+        else {
+            const saved = req.method === 'POST' ? mocks.add(req.body) : mocks.update(id, req.body);
+            if (!saved) return reply.code(400).send({ error: 'bad_rule' });
+        }
+        return { ok: true };
+    },
 });
 
 app.get('/api/v1/exchanges', async (req) => {

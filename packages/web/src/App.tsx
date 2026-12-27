@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Devices from './Devices';
+import Mocks, { type Draft, type MockRule } from './Mocks';
 
 type Header = [string, string];
 interface WsMessage { dir: 'up' | 'down'; time: number; size: number; text?: string }
@@ -7,6 +8,7 @@ interface WsMessage { dir: 'up' | 'down'; time: number; size: number; text?: str
 interface Exchange {
   id: string;
   source?: string;
+  mock?: string;
   request: { method: string; url: string; headers: Header[]; bodySize: number; body?: string };
   response?: { status: number; statusText: string; headers: Header[]; bodySize: number; body?: string };
   timing: { start: number; durationMs?: number };
@@ -91,7 +93,7 @@ function Messages({ list }: { list: WsMessage[] }) {
   );
 }
 
-function DetailPanel({ ex, onClose }: { ex: Exchange, onClose: () => void }) {
+function DetailPanel({ ex, onClose, onMock }: { ex: Exchange, onClose: () => void, onMock: () => void }) {
   const [tab, setTab] = useState<'headers' | 'body'>('headers');
   const [copyLabel, setCopyLabel] = useState('Copy as cURL')
 
@@ -116,11 +118,14 @@ function DetailPanel({ ex, onClose }: { ex: Exchange, onClose: () => void }) {
           </button>
           <div className="url">{ex.request.url}</div>
           <button type="button" className="action" onClick={copyCurl}>{copyLabel}</button>
+          {!isWs && <button type="button" className="action" onClick={onMock}>Mock this</button>}
+          {ex.mock && <div className="note">Served by mock rule <b>{ex.mock}</b>. The real server was not contacted.</div>}
         </div>
         
         <div className="tabs">
           <button className={tab === 'headers' ? 'on' : ''} onClick={() => setTab('headers')}>Headers</button>
-<button className={tab === 'body' ? 'on' : ''} onClick={() => setTab('body')}>{isWs ? 'Messages' : 'Body'}</button>        </div>
+          <button className={tab === 'body' ? 'on' : ''} onClick={() => setTab('body')}>{isWs ? 'Messages' : 'Body'}</button>        
+        </div>
 
         {tab === 'headers' ? (
           <>
@@ -155,7 +160,7 @@ function typeOf(ex: Exchange): string {
   return ct ? ct.split(';')[0].split('/')[1] ?? 'other' : '';
 }
 
-const FILTERS = ['All', 'JSON', 'Images', 'WebSocket', 'Errors'] as const;
+const FILTERS = ['All', 'JSON', 'Images', 'WebSocket', 'Errors', 'Mocked'] as const;
 type Filter = (typeof FILTERS)[number];
 
 function matches(e: Exchange, filter: Filter, q: string): boolean {
@@ -164,7 +169,8 @@ function matches(e: Exchange, filter: Filter, q: string): boolean {
   if (filter === 'Images' && typeOf(e) !== 'image') return false;
   if (filter === 'Errors' && e.state !== 'aborted' && (status ?? 0) < 400) return false;
   if (filter === 'WebSocket' && typeOf(e) !== 'ws') return false;
-
+  if (filter === 'Mocked' && !e.mock) return false;
+  
   const s = q.trim().toLowerCase();
   if (!s) return true;
   const u = new URL(e.request.url);
@@ -183,7 +189,30 @@ export default function App() {
     .map((e, index) => ({ e, n: items.length - index }))
     .filter(({ e }) => matches(e, filter, q))
   const [addresses, setAddresses] = useState<string[]>([])
-  const [view, setView] = useState<'traffic' | 'devices'>('traffic')
+  const [view, setView] = useState<'traffic' | 'devices' | 'mocks'>('traffic')
+  const [mocks, setMocks] = useState<MockRule[]>([])
+  const [draft, setDraft] = useState<Draft>()
+  const mocksOn = mocks.filter((r) => r.on).length
+
+  const loadMocks = async () => {
+    const r = await fetch('/api/v1/mocks').catch(() => undefined)
+    if (r?.ok) setMocks(await r.json())
+  }
+  useEffect(() => { loadMocks() }, [])
+
+  const openMocks = (ex?: Exchange) => {
+    const u = ex && new URL(ex.request.url)
+    setDraft(ex && u && {
+      on: true,
+      name: `${ex.request.method} ${u.pathname}`,
+      method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(ex.request.method) ? ex.request.method : 'ANY',
+      url: ex.request.url,
+      status: ex.response?.status ?? 200,
+      delay: 0,
+      body: ex.response?.body ? prettyBody(ex.response.body) : '',
+    })
+    setView('mocks')
+  }
 
   useEffect(() => {
     fetch('/api/v1/health')
@@ -238,13 +267,20 @@ export default function App() {
             <span>{proxyPort ? 'Capturing' : 'Offline'}</span>
             {proxyPort && <code>{location.hostname}:{proxyPort}</code>}
           </div>
-          <button type="button" className="action right" onClick={() => setView(view === 'traffic' ? 'devices' : 'traffic')}>
-            {view === 'traffic' ? 'Connect' : '← Back to traffic'}
-          </button>
+          {view === 'traffic' ? (
+            <>
+              <button type="button" className="action right" onClick={() => openMocks()}>
+                Mock rules{mocksOn > 0 && <span className="badge">{mocksOn} on</span>}
+              </button>
+              <button type="button" className="action" onClick={() => setView('devices')}>Connect</button>
+            </>
+          ) : (
+            <button type="button" className="action right" onClick={() => setView('traffic')}>← Back to traffic</button>
+          )}
         </header>
 
-        {view === 'devices' ? <Devices port={proxyPort} addresses={addresses} /> : (
-          <>
+        {view === 'devices' ? <Devices port={proxyPort} addresses={addresses} />
+          : view === 'mocks' ? <Mocks rules={mocks} draft={draft} reload={loadMocks} /> : (          <>
             <div className='filter'>
               <input
                 type="search"
@@ -296,7 +332,7 @@ export default function App() {
                             {e.state === 'aborted' ? 'ERR' : e.response?.status ?? '…'}
                           </td>
                           <td>{u.host}</td>
-                          <td>{u.pathname + u.search}</td>
+                          <td>{e.mock && <span className="badge">MOCK</span>} {u.pathname + u.search}</td>
                           <td>{typeOf(e)}</td>
                           <td>{e.response ? fmtSize(e.response.bodySize) : ''}</td>
                           <td className={(e.timing.durationMs ?? 0) >= 1000 ? 'slow' : ''}>{fmtTime(e.timing.durationMs)}</td>
@@ -312,7 +348,7 @@ export default function App() {
                   </p>
                 )}
               </div>
-              {detail && <DetailPanel ex={detail} onClose={() => {
+              {detail && <DetailPanel ex={detail} onMock={() => openMocks(detail)} onClose={() => {
                 setDetail(undefined)
                 setSelectedId(undefined)
               }}/>}
