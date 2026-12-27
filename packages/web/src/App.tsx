@@ -169,7 +169,10 @@ export default function App() {
           </tbody>
         </table>
       </div>
-      {detail && <DetailPanel ex={detail} onClose={() => setDetail(undefined)}  />}
+      {detail && <DetailPanel ex={detail} onClose={() => {
+        setDetail(undefined)
+        setSelectedId(undefined)
+      }}/>}
     </div>
   
   );
