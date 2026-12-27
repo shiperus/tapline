@@ -12,6 +12,7 @@ import { writeFile } from 'node:fs/promises';
 import { listDevices, startIntercept, stopIntercept, sendCert, openUrl } from './adb.js';
 import { randomUUID } from 'node:crypto';
 import { relayFor, sourceOf } from './sources.js';
+import { launchChrome } from './browser.js';
 
 const PROXY_PORT = Number(process.env.TAPLINE_PROXY_PORT ?? 8000);
 const UI_PORT    = Number(process.env.TAPLINE_UI_PORT ?? 8080);
@@ -24,7 +25,7 @@ type CertResult = 'ok' | 'cert_not_trusted' | 'cert_check_timeout';
 const certChecks = new Map<string, (result: CertResult) => void>();
 
 await proxy.forGet(/^https:\/\/\w+\.tapline\.check\//).always()
-    .thenReply(200, 'Tapline certificate works. You can close this tab.');
+    .thenReply(200, 'Tapline is connected and its certificate works.');
 
 async function checkCert(serial: string): Promise<CertResult> {
     const host = `c${randomUUID().slice(0, 8)}.tapline.check`;
@@ -186,6 +187,24 @@ app.post('/api/v1/devices/:serial/:action', async (req, reply) => {
     } catch (e) {
         console.error(e);
         return reply.code(500).send({ error: 'adb_failed' });
+    }
+});
+
+app.post('/api/v1/browser', async (req, reply) => {
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip);
+    if (!local || req.headers['x-tapline'] !== '1') return reply.code(403).send({ error: 'forbidden' });
+
+    const input = (req.body as { url?: unknown } | undefined)?.url;
+    const url = typeof input === 'string' ? URL.parse(input) : null;
+    if (!url || !['http:', 'https:'].includes(url.protocol)) return reply.code(400).send({ error: 'bad_url' });
+
+    try {
+        const port = await relayFor('chrome', 'Chrome', PROXY_PORT);
+        await launchChrome(url.href, port, await mockhttp.generateSPKIFingerprint(ca.cert));
+        return { ok: true };
+    } catch (e) {
+        console.error(e);
+        return reply.code(500).send({ error: 'launch_failed' });
     }
 });
 

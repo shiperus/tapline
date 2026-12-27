@@ -181,3 +181,9 @@ pre {
 .device { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
 .device > span:first-child { flex: 1; min-width: 0; }
 .live { color: var(--post); }
+.launch { display: flex; gap: 8px; }
+.launch input {
+  flex: 1; min-width: 0; height: 32px; padding: 0 12px;
+  border: 1px solid var(--ctrl); border-radius: 8px;
+  background: var(--code); color: var(--text); font: 12px var(--mono);
+}

@@ -67,11 +67,42 @@ function AdbDevices() {
   );
 }
 
+function Browser() {
+  const [url, setUrl] = useState(localStorage.getItem('launchUrl') ?? '')
+  const [msg, setMsg] = useState('')
+
+  const launch = async () => {
+    localStorage.setItem('launchUrl', url)
+    const r = await fetch('/api/v1/browser', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-tapline': '1' },
+      body: JSON.stringify({ url: url || 'https://chrome.tapline.check/' }),
+    }).catch(() => undefined)
+    if (r?.ok) setMsg('Chrome is open. Its traffic appears in the list.')
+    else if (r?.status === 400) setMsg('Enter a full address, such as http://localhost:3000.')
+    else if (r?.status === 403) setMsg('This only works on the computer Tapline runs on.')
+    else setMsg('Could not open Chrome. Check the server log.')
+  }
+
+  return (
+    <section>
+        <h2>Browser</h2>
+        <p>Open your site in a separate Chrome window connected to Tapline. Calls to localhost are captured too.</p>
+        <form className="launch" onSubmit={(ev) => { ev.preventDefault(); launch() }}>
+            <input type="url" aria-label="Website address (optional)" placeholder="Your site, e.g. http://localhost:3000" value={url} onChange={(ev) => setUrl(ev.target.value)} />
+            <button type="submit" className="action">Launch Chrome</button>
+        </form>
+        {msg && <p role="status">{msg}</p>}
+    </section>
+  );
+}
+
 export default function Devices({ port, addresses }: { port?: number; addresses: string[] }) {
   return (
     <main className="devices">
         <h1>Connect</h1>
         <AdbDevices />
+        <Browser />
         <section>
             <h2>1. Set the proxy manually</h2>
             <p>In the device's Wi-Fi settings, set a manual proxy. It must be on the same network as Tapline.</p>
