@@ -11,6 +11,7 @@ import { networkInterfaces } from 'node:os';
 import { writeFile } from 'node:fs/promises';
 import { listDevices, startIntercept, stopIntercept, sendCert, openUrl } from './adb.js';
 import { randomUUID } from 'node:crypto';
+import { relayFor, sourceOf } from './sources.js';
 
 const PROXY_PORT = Number(process.env.TAPLINE_PROXY_PORT ?? 8000);
 const UI_PORT    = Number(process.env.TAPLINE_UI_PORT ?? 8080);
@@ -52,6 +53,7 @@ await proxy.on('request', async (req) => {
     store.addRequest({
     id: req.id,
     clientIp: req.remoteIpAddress,
+    source: sourceOf(req.remoteIpAddress, req.remotePort),
     request: { method: req.method, url: req.url, headers: req.rawHeaders as [string, string][], bodySize: req.body.buffer.length },
     timing: { start: req.timingEvents.startTime },
     state: 'pending',
@@ -88,6 +90,7 @@ await proxy.on('websocket-request', (req) => {
     store.addRequest({
         id: req.id,
         clientIp: req.remoteIpAddress,
+        source: sourceOf(req.remoteIpAddress, req.remotePort),
         request: { method: req.method, url: req.url, headers: req.rawHeaders as [string, string][], bodySize: 0 },
         timing: { start: req.timingEvents.startTime },
         state: 'pending',
@@ -130,6 +133,11 @@ await proxy.on('websocket-message-received', recordMessage)
 await proxy.on('websocket-message-sent', recordMessage)
 
 await proxy.start(PROXY_PORT)
+for (const d of await listDevices(PROXY_PORT).catch(() => [])) {
+    if (!d.on) continue;
+    await startIntercept(d.serial, PROXY_PORT, await relayFor(d.serial, d.name, PROXY_PORT))
+        .catch((e) => console.error(`Could not reconnect ${d.name}`, e));
+}
 console.log(`Proxy listening on :${PROXY_PORT}`);
 
 const app = Fastify();
@@ -155,13 +163,13 @@ app.post('/api/v1/devices/:serial/:action', async (req, reply) => {
     const { serial, action } = req.params as { serial: string; action: string };
     try {
         const devices = await listDevices(PROXY_PORT);
-        if (!devices.some((d) => d.serial === serial && d.state === 'device'))
-            return reply.code(404).send({ error: 'device_not_ready' });
+        const device = devices.find((d) => d.serial === serial && d.state === 'device');
+        if (!device) return reply.code(404).send({ error: 'device_not_ready' });
 
         if (action === 'start') {
             let result: CertResult | undefined;
             try {
-                await startIntercept(serial, PROXY_PORT);
+                await startIntercept(serial, PROXY_PORT, await relayFor(serial, device.name, PROXY_PORT));
                 result = await checkCert(serial);
             } finally {
                 if (result !== 'ok') await stopIntercept(serial, PROXY_PORT);

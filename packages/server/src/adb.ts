@@ -9,7 +9,10 @@ export async function listDevices(port: number) {
     .filter((l) => /^\S+\s+(device|offline|unauthorized)\b/.test(l));
   return Promise.all(lines.map(async (line) => {
     const [serial, state] = line.split(/\s+/);
-    const name = line.match(/model:(\S+)/)?.[1] ?? serial;
+    const avd = serial.startsWith('emulator-') && state === 'device'
+      ? (await adb('-s', serial, 'emu', 'avd', 'name').catch(() => '')).split(/[\r\n]/)[0]
+      : '';
+    const name = (avd || line.match(/model:(\S+)/)?.[1] || serial).replaceAll('_', ' ');
     const proxy = state === 'device'
       ? await adb('-s', serial, 'shell', 'settings', 'get', 'global', 'http_proxy').catch(() => '')
       : '';
@@ -17,8 +20,8 @@ export async function listDevices(port: number) {
   }));
 }
 
-export async function startIntercept(serial: string, port: number) {
-  await adb('-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`);
+export async function startIntercept(serial: string, port: number, relayPort: number) {
+  await adb('-s', serial, 'reverse', `tcp:${port}`, `tcp:${relayPort}`);
   await adb('-s', serial, 'shell', 'settings', 'put', 'global', 'http_proxy', `127.0.0.1:${port}`);
 }
 

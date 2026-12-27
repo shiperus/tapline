@@ -6,6 +6,7 @@ interface WsMessage { dir: 'up' | 'down'; time: number; size: number; text?: str
 
 interface Exchange {
   id: string;
+  source?: string;
   request: { method: string; url: string; headers: Header[]; bodySize: number; body?: string };
   response?: { status: number; statusText: string; headers: Header[]; bodySize: number; body?: string };
   timing: { start: number; durationMs?: number };
@@ -109,6 +110,7 @@ function DetailPanel({ ex, onClose }: { ex: Exchange, onClose: () => void }) {
             {ex.response ? `${ex.response.status} ${ex.response.statusText}` : ex.state}
           </span>
           <span className="muted">{fmtTime(ex.timing.durationMs)}</span>
+          {ex.source && <span className="muted">from {ex.source}</span>}
           <button type="button" className="close" aria-label="Close" onClick={onClose}>
             ✕
           </button>
@@ -280,6 +282,7 @@ export default function App() {
                       <th>Type</th>
                       <th>Size</th>
                       <th>Time</th>
+                      <th>Source</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -297,6 +300,7 @@ export default function App() {
                           <td>{typeOf(e)}</td>
                           <td>{e.response ? fmtSize(e.response.bodySize) : ''}</td>
                           <td className={(e.timing.durationMs ?? 0) >= 1000 ? 'slow' : ''}>{fmtTime(e.timing.durationMs)}</td>
+                          <td>{e.source}</td>
                         </tr>
                       );
                     })}
