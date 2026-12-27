@@ -8,7 +8,11 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ca = await loadOrCreateCA('./data/ca')
+const PROXY_PORT = Number(process.env.TAPLINE_PROXY_PORT ?? 8000);
+const UI_PORT    = Number(process.env.TAPLINE_UI_PORT ?? 8080);
+const HOST       = process.env.TAPLINE_HOST ?? '0.0.0.0';
+const DATA_DIR = process.env.TAPLINE_DATA_DIR ?? './data';
+const ca = await loadOrCreateCA(path.join(DATA_DIR, 'ca'))
 const proxy = mockhttp.getLocal({https: {key: ca.key, cert: ca.cert}})
 const store = new ExchangeStore()
 
@@ -42,21 +46,19 @@ await proxy.on('response', async (resp) => {
         ex.state = 'complete';
     }, 'exchange.response')
     console.log(`← ${resp.id.slice(0, 8)} ${resp.statusCode}`)
-    console.log(`[store] ${store.list().length} exchanges`);
-    console.log(JSON.stringify(store.get(resp.id), null, 2));
 })
 
 await proxy.on('abort', (resp) => {
     store.update(resp.id, (ex) => { ex.state = 'aborted'; }, 'exchange.abort')
     console.log(`← ${resp.id.slice(0, 8)} Abort`)
 })
-await proxy.start(8000)
-console.log('Proxy listening on :8000');
+await proxy.start(PROXY_PORT)
+console.log(`Proxy listening on :${PROXY_PORT}`);
 
 const app = Fastify();
 await app.register(websocket);
 
-app.get('/api/v1/health', async () => ({ ok: true, proxyPort: 8000 }));
+app.get('/api/v1/health', async () => ({ ok: true, proxyPort: PROXY_PORT }));
 
 app.get('/api/v1/exchanges', async (req) => {
     const { limit } = req.query as { limit?: string };
@@ -104,8 +106,8 @@ if (existsSync(webDist)) {
   app.get('/', async () => ({ msg: 'UI not built yet: run pnpm -F @tapline/web build' }));
 }
 
-await app.listen({ port: 8080, host: '0.0.0.0' });
-console.log('API on http://localhost:8080');
+await app.listen({ port: UI_PORT, host: HOST });
+console.log(`UI + API on http://${HOST}:${UI_PORT}`);
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, async () => {
