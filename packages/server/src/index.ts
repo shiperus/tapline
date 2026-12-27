@@ -8,6 +8,9 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
+import { writeFile } from 'node:fs/promises';
+import { listDevices, startIntercept, stopIntercept, sendCert, openUrl } from './adb.js';
+import { randomUUID } from 'node:crypto';
 
 const PROXY_PORT = Number(process.env.TAPLINE_PROXY_PORT ?? 8000);
 const UI_PORT    = Number(process.env.TAPLINE_UI_PORT ?? 8080);
@@ -16,10 +19,36 @@ const DATA_DIR = process.env.TAPLINE_DATA_DIR ?? './data';
 const ca = await loadOrCreateCA(path.join(DATA_DIR, 'ca'))
 const proxy = mockhttp.getLocal({https: {key: ca.key, cert: ca.cert}})
 const store = new ExchangeStore()
+type CertResult = 'ok' | 'cert_not_trusted' | 'cert_check_timeout';
+const certChecks = new Map<string, (result: CertResult) => void>();
+
+await proxy.forGet(/^https:\/\/\w+\.tapline\.check\//).always()
+    .thenReply(200, 'Tapline certificate works. You can close this tab.');
+
+async function checkCert(serial: string): Promise<CertResult> {
+    const host = `c${randomUUID().slice(0, 8)}.tapline.check`;
+    let timer: NodeJS.Timeout | undefined;
+    const result = new Promise<CertResult>((resolve) => {
+        certChecks.set(host, resolve);
+        timer = setTimeout(() => resolve('cert_check_timeout'), 15_000);
+    });
+    try {
+        await openUrl(serial, `https://${host}/`);
+        return await result;
+    } finally {
+        clearTimeout(timer);
+        certChecks.delete(host);
+    }
+}
 
 await proxy.forAnyRequest().thenPassThrough()
 await proxy.forAnyWebSocket().thenPassThrough()
 await proxy.on('request', async (req) => {
+    const host = new URL(req.url).hostname;
+    if (host.endsWith('.tapline.check')) {
+        certChecks.get(host)?.('ok');
+        return;
+    }
     store.addRequest({
     id: req.id,
     clientIp: req.remoteIpAddress,
@@ -83,6 +112,12 @@ await proxy.on('websocket-close', (ws) => {
     }, 'exchange.response')
 })
 
+await proxy.on('tls-client-error', (e) => {
+    const host = e.tlsMetadata.sniHostname ?? 'unknown host';
+    console.warn(`HTTPS failed: ${host} (${e.failureCause})`);
+    certChecks.get(host)?.('cert_not_trusted');
+});
+
 const recordMessage = (m: { streamId: string; direction: 'sent' | 'received'; content: Uint8Array; isBinary: boolean }) => {
     store.addMessage(m.streamId, {
         dir: m.direction === 'received' ? 'up' : 'down',
@@ -107,6 +142,44 @@ app.get('/api/v1/health', async () => ({
         .filter((a) => a && a.family === 'IPv4' && !a.internal)
         .map((a) => a!.address),
 }));
+
+app.get('/api/v1/devices', async (_req, reply) => {
+    try { return await listDevices(PROXY_PORT); }
+    catch { return reply.code(503).send({ error: 'adb_unavailable' }); }
+});
+
+app.post('/api/v1/devices/:serial/:action', async (req, reply) => {
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip);
+    if (!local || req.headers['x-tapline'] !== '1') return reply.code(403).send({ error: 'forbidden' });
+
+    const { serial, action } = req.params as { serial: string; action: string };
+    try {
+        const devices = await listDevices(PROXY_PORT);
+        if (!devices.some((d) => d.serial === serial && d.state === 'device'))
+            return reply.code(404).send({ error: 'device_not_ready' });
+
+        if (action === 'start') {
+            let result: CertResult | undefined;
+            try {
+                await startIntercept(serial, PROXY_PORT);
+                result = await checkCert(serial);
+            } finally {
+                if (result !== 'ok') await stopIntercept(serial, PROXY_PORT);
+            }
+            if (result !== 'ok') return reply.code(409).send({ error: result });
+        }
+        else if (action === 'stop') await stopIntercept(serial, PROXY_PORT);
+        else if (action === 'cert') {
+            const file = path.join(DATA_DIR, 'tapline-ca.crt');
+            await writeFile(file, ca.cert);
+            await sendCert(serial, file);
+        } else return reply.code(404).send({ error: 'unknown_action' });
+        return { ok: true };
+    } catch (e) {
+        console.error(e);
+        return reply.code(500).send({ error: 'adb_failed' });
+    }
+});
 
 app.get('/api/v1/exchanges', async (req) => {
     const { limit } = req.query as { limit?: string };

@@ -174,3 +174,8 @@ pre {
   flex: none; display: flex; gap: 16px; padding: 8px 20px;
   border-top: 1px solid var(--line); color: var(--quiet); font-size: 12px;
 }
+
+/* ---------- Devices ---------- */
+.device { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+.device > span:first-child { flex: 1; min-width: 0; }
+.live { color: var(--post); }

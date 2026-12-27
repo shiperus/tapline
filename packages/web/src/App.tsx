@@ -237,7 +237,7 @@ export default function App() {
             {proxyPort && <code>{location.hostname}:{proxyPort}</code>}
           </div>
           <button type="button" className="action right" onClick={() => setView(view === 'traffic' ? 'devices' : 'traffic')}>
-            {view === 'traffic' ? 'Connect device' : '← Back to traffic'}
+            {view === 'traffic' ? 'Connect' : '← Back to traffic'}
           </button>
         </header>
 
