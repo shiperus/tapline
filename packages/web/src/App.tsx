@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 
 type Header = [string, string];
+interface WsMessage { dir: 'up' | 'down'; time: number; size: number; text?: string }
+
 interface Exchange {
   id: string;
   request: { method: string; url: string; headers: Header[]; bodySize: number; body?: string };
   response?: { status: number; statusText: string; headers: Header[]; bodySize: number; body?: string };
   timing: { start: number; durationMs?: number };
   state: 'pending' | 'complete' | 'aborted';
+  messages?: WsMessage[];
+  messageCount?: number;
 }
 
 function statusClass(s?: number): string {
@@ -70,6 +74,21 @@ async function copyText(text: string): Promise<boolean> {
   return ok;
 }
 
+function Messages({ list }: { list: WsMessage[] }) {
+  if (list.length === 0) return <p className="empty">No messages yet.</p>;
+  return (
+    <div className="msgs">
+      {list.map((m, i) => (
+        <div key={i} className={`msg ${m.dir}`}>
+          <span aria-label={m.dir === 'up' ? 'Sent by app' : 'Sent by server'}>{m.dir === 'up' ? '↑' : '↓'}</span>
+          <time>{new Date(m.time).toLocaleTimeString()}</time>
+          <code>{m.text ?? `(binary, ${fmtSize(m.size)})`}</code>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function DetailPanel({ ex, onClose }: { ex: Exchange, onClose: () => void }) {
   const [tab, setTab] = useState<'headers' | 'body'>('headers');
   const [copyLabel, setCopyLabel] = useState('Copy as cURL')
@@ -78,7 +97,8 @@ function DetailPanel({ ex, onClose }: { ex: Exchange, onClose: () => void }) {
     setCopyLabel((await copyText(toCurl(ex))) ? 'Copied' : 'Copy failed')
     setTimeout(() => setCopyLabel('Copy as cURL'), 1500)
   }
-
+  const isWs = ex.response?.status === 101
+  
   return (
     <>
       <section className='detail'>
@@ -97,8 +117,7 @@ function DetailPanel({ ex, onClose }: { ex: Exchange, onClose: () => void }) {
         
         <div className="tabs">
           <button className={tab === 'headers' ? 'on' : ''} onClick={() => setTab('headers')}>Headers</button>
-          <button className={tab === 'body' ? 'on' : ''} onClick={() => setTab('body')}>Body</button>
-        </div>
+<button className={tab === 'body' ? 'on' : ''} onClick={() => setTab('body')}>{isWs ? 'Messages' : 'Body'}</button>        </div>
 
         {tab === 'headers' ? (
           <>
@@ -107,6 +126,8 @@ function DetailPanel({ ex, onClose }: { ex: Exchange, onClose: () => void }) {
             <h3>Response</h3>
             {ex.response ? <Headers list={ex.response.headers} /> : <p className="muted">Waiting for response…</p>}
           </>
+        ) : isWs ? (
+          <Messages list={ex.messages ?? []} />
         ) : (
           <>
             {ex.request.body && (<><h3>Request body</h3><pre>{prettyBody(ex.request.body)}</pre></>)}
@@ -140,7 +161,7 @@ function matches(e: Exchange, filter: Filter, q: string): boolean {
   if (filter === 'Images' && typeOf(e) !== 'image') return false;
   if (filter === 'Errors' && e.state !== 'aborted' && (status ?? 0) < 400) return false;
   if (filter === 'WebSocket' && typeOf(e) !== 'ws') return false;
-  
+
   const s = q.trim().toLowerCase();
   if (!s) return true;
   const u = new URL(e.request.url);
@@ -191,7 +212,7 @@ export default function App() {
   useEffect(() => {
     if(!selectedId) return setDetail(undefined)
     fetch(`/api/v1/exchanges/${selectedId}`).then((r) => (r.ok ? r.json() : undefined)).then(setDetail)
-  }, [selectedId, selected?.state, selected?.response?.status])
+  }, [selectedId, selected?.state, selected?.response?.status, selected?.messageCount])
 
   const clearTraffic = async () => {
     if (!confirm('Delete all captured traffic?')) return

@@ -82,6 +82,17 @@ await proxy.on('websocket-close', (ws) => {
     }, 'exchange.response')
 })
 
+const recordMessage = (m: { streamId: string; direction: 'sent' | 'received'; content: Uint8Array; isBinary: boolean }) => {
+    store.addMessage(m.streamId, {
+        dir: m.direction === 'received' ? 'up' : 'down',
+        time: Date.now(),
+        size: m.content.length,
+        text: m.isBinary ? undefined : Buffer.from(m.content).toString('utf8'),
+    });
+}
+await proxy.on('websocket-message-received', recordMessage)
+await proxy.on('websocket-message-sent', recordMessage)
+
 await proxy.start(PROXY_PORT)
 console.log(`Proxy listening on :${PROXY_PORT}`);
 

@@ -2,6 +2,8 @@ import { EventEmitter } from 'node:events';
 
 export type Header = [string, string];
 
+export interface WsMessage { dir: 'up' | 'down'; time: number; size: number; text?: string }
+
 export interface Exchange {
   id: string;
   clientIp?: string;
@@ -9,6 +11,8 @@ export interface Exchange {
   response?: { status: number; statusText: string; headers: Header[]; bodySize: number; body?: string };
   timing: { start: number; durationMs?: number };
   state: 'pending' | 'complete' | 'aborted';
+  messages?: WsMessage[];
+  messageCount?: number;
 }
 
 export class ExchangeStore extends EventEmitter {
@@ -34,17 +38,20 @@ export class ExchangeStore extends EventEmitter {
     this.emit('event', { type, exchange: ex })  
   }
 
+  addMessage(id: string, msg: WsMessage) {
+    const ex = this.items.get(id)
+    if (!ex) return
+    const messages = (ex.messages ??= [])
+    messages.push(msg)
+    if (messages.length > 500) messages.shift()
+    ex.messageCount = (ex.messageCount ?? 0) + 1
+    this.emit('event', { type: 'exchange.message', exchange: ex })
+  }
+
   get(id: string) { return this.items.get(id); }
 
   list(limit = 500): Exchange[] {
-    return [...this.items.values()]
-    .slice(-limit)
-    .reverse()
-    .map((ex) => ({
-      ...ex,
-      request: { ...ex.request, body: undefined },
-      response: ex.response ? { ...ex.response, body: undefined } : undefined,
-    }));
+    return [...this.items.values()].slice(-limit).reverse().map(stripBodies)
   }
 
   clear() {
@@ -57,6 +64,7 @@ export class ExchangeStore extends EventEmitter {
 export function stripBodies(ex: Exchange): Exchange {
   return {
     ...ex,
+    messages: undefined,
     request: { ...ex.request, body: undefined },
     response: ex.response ? { ...ex.response, body: undefined } : undefined,
   };
