@@ -131,7 +131,7 @@ function typeOf(ex: Exchange): string {
   return ct ? ct.split(';')[0].split('/')[1] ?? 'other' : '';
 }
 
-const FILTERS = ['All', 'JSON', 'Images', 'Errors'] as const;
+const FILTERS = ['All', 'JSON', 'Images', 'WebSocket', 'Errors'] as const;
 type Filter = (typeof FILTERS)[number];
 
 function matches(e: Exchange, filter: Filter, q: string): boolean {
@@ -139,7 +139,8 @@ function matches(e: Exchange, filter: Filter, q: string): boolean {
   if (filter === 'JSON' && typeOf(e) !== 'json') return false;
   if (filter === 'Images' && typeOf(e) !== 'image') return false;
   if (filter === 'Errors' && e.state !== 'aborted' && (status ?? 0) < 400) return false;
-
+  if (filter === 'WebSocket' && typeOf(e) !== 'ws') return false;
+  
   const s = q.trim().toLowerCase();
   if (!s) return true;
   const u = new URL(e.request.url);
@@ -190,7 +191,7 @@ export default function App() {
   useEffect(() => {
     if(!selectedId) return setDetail(undefined)
     fetch(`/api/v1/exchanges/${selectedId}`).then((r) => (r.ok ? r.json() : undefined)).then(setDetail)
-  }, [selectedId, selected?.state])
+  }, [selectedId, selected?.state, selected?.response?.status])
 
   const clearTraffic = async () => {
     if (!confirm('Delete all captured traffic?')) return

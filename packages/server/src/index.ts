@@ -17,6 +17,7 @@ const proxy = mockhttp.getLocal({https: {key: ca.key, cert: ca.cert}})
 const store = new ExchangeStore()
 
 await proxy.forAnyRequest().thenPassThrough()
+await proxy.forAnyWebSocket().thenPassThrough()
 await proxy.on('request', async (req) => {
     store.addRequest({
     id: req.id,
@@ -52,6 +53,35 @@ await proxy.on('abort', (resp) => {
     store.update(resp.id, (ex) => { ex.state = 'aborted'; }, 'exchange.abort')
     console.log(`← ${resp.id.slice(0, 8)} Abort`)
 })
+
+await proxy.on('websocket-request', (req) => {
+    store.addRequest({
+        id: req.id,
+        clientIp: req.remoteIpAddress,
+        request: { method: req.method, url: req.url, headers: req.rawHeaders as [string, string][], bodySize: 0 },
+        timing: { start: req.timingEvents.startTime },
+        state: 'pending',
+    });
+})
+
+await proxy.on('websocket-accepted', (resp) => {
+    store.update(resp.id, (ex) => {
+        ex.response = {
+            status: resp.statusCode,
+            statusText: resp.statusMessage,
+            headers: resp.rawHeaders as [string, string][],
+            bodySize: 0,
+        };
+    }, 'exchange.response')
+})
+
+await proxy.on('websocket-close', (ws) => {
+    store.update(ws.streamId, (ex) => {
+        ex.timing.durationMs = Date.now() - ex.timing.start;
+        ex.state = 'complete';
+    }, 'exchange.response')
+})
+
 await proxy.start(PROXY_PORT)
 console.log(`Proxy listening on :${PROXY_PORT}`);
 
