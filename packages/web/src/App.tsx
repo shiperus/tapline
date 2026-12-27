@@ -45,8 +45,40 @@ function prettyBody(body?: string) {
   try { return JSON.stringify(JSON.parse(body), null, 2); } catch { return body; }
 }
 
+const shq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+const SKIP = /^(:.*|host|content-length|connection|proxy-connection|accept-encoding)$/i;
+
+function toCurl({ request: r }: Exchange): string {
+  const parts = [`curl ${shq(r.url)}`, r.method === 'HEAD' ? '-I' : `-X ${r.method}`];
+  for (const [k, v] of r.headers) if (!SKIP.test(k)) parts.push(`-H ${shq(`${k}: ${v}`)}`);
+  if (r.body) parts.push(`--data-raw ${shq(r.body)}`);
+  parts.push('--compressed');
+  return parts.join(' \\\n  ');
+}
+
+async function copyText(text: string): Promise<boolean> {
+  if (navigator.clipboard) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* use fallback */ }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  document.body.appendChild(ta);
+  ta.select();
+  const ok = document.execCommand('copy');
+  ta.remove();
+  return ok;
+}
+
 function DetailPanel({ ex, onClose }: { ex: Exchange, onClose: () => void }) {
   const [tab, setTab] = useState<'headers' | 'body'>('headers');
+  const [copyLabel, setCopyLabel] = useState('Copy as cURL')
+
+  const copyCurl = async () => {
+    setCopyLabel((await copyText(toCurl(ex))) ? 'Copied' : 'Copy failed')
+    setTimeout(() => setCopyLabel('Copy as cURL'), 1500)
+  }
+
   return (
     <>
       <section className='detail'>
@@ -60,6 +92,7 @@ function DetailPanel({ ex, onClose }: { ex: Exchange, onClose: () => void }) {
             ✕
           </button>
           <div className="url">{ex.request.url}</div>
+          <button type="button" className="action" onClick={copyCurl}>{copyLabel}</button>
         </div>
         
         <div className="tabs">

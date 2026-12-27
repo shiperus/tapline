@@ -142,6 +142,11 @@ pre {
   white-space: pre-wrap; word-break: break-word;
 }
 
+.action {
+  height: 32px; padding: 0 12px; border: 1px solid var(--ctrl); border-radius: 8px;
+  background: var(--btn); font-size: 12px;
+}
+
 /* ---------- scrollbars (Chrome/Edge) ---------- */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--ctrl); border-radius: 5px; }
