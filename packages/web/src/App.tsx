@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Devices from './Devices';
 
 type Header = [string, string];
 interface WsMessage { dir: 'up' | 'down'; time: number; size: number; text?: string }
@@ -179,11 +180,13 @@ export default function App() {
   const rows = items
     .map((e, index) => ({ e, n: items.length - index }))
     .filter(({ e }) => matches(e, filter, q))
+  const [addresses, setAddresses] = useState<string[]>([])
+  const [view, setView] = useState<'traffic' | 'devices'>('traffic')
 
   useEffect(() => {
     fetch('/api/v1/health')
       .then((r) => (r.ok ? r.json() : undefined))
-      .then((h) => setProxyPort(h?.proxyPort))
+      .then((h) => { setProxyPort(h?.proxyPort); setAddresses(h?.addresses ?? []) })
       .catch(() => setProxyPort(undefined))
   }, [])
 
@@ -233,82 +236,91 @@ export default function App() {
             <span>{proxyPort ? 'Capturing' : 'Offline'}</span>
             {proxyPort && <code>{location.hostname}:{proxyPort}</code>}
           </div>
+          <button type="button" className="action right" onClick={() => setView(view === 'traffic' ? 'devices' : 'traffic')}>
+            {view === 'traffic' ? 'Connect device' : '← Back to traffic'}
+          </button>
         </header>
 
-        <div className='filter'>
-          <input
-            type="search"
-            aria-label="Filter requests"
-            placeholder="Filter by host, path or status…"
-            value={q}
-            onChange={(ev) => setQ(ev.target.value)}
-          />
-          {FILTERS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              className={f === filter ? 'chip on' : 'chip'}
-              aria-pressed={f === filter}
-              onClick={() => setFilter(f)}
-            >
-              {f}
-            </button>
-          ))}
-          <button type="button" className="clear" disabled={items.length === 0} onClick={clearTraffic}>
-            Clear traffic
-          </button>
-        </div>
+        {view === 'devices' ? <Devices port={proxyPort} addresses={addresses} /> : (
+          <>
+            <div className='filter'>
+              <input
+                type="search"
+                aria-label="Filter requests"
+                placeholder="Filter by host, path or status…"
+                value={q}
+                onChange={(ev) => setQ(ev.target.value)}
+              />
+              {FILTERS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className={f === filter ? 'chip on' : 'chip'}
+                  aria-pressed={f === filter}
+                  onClick={() => setFilter(f)}
+                >
+                  {f}
+                </button>
+              ))}
+              <button type="button" className="clear" disabled={items.length === 0} onClick={clearTraffic}>
+                Clear traffic
+              </button>
+            </div>
 
-        <div className='split'>
-          <div className='list'>
-            <table className="t">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Method</th>
-                  <th>Status</th>
-                  <th>Host</th>
-                  <th>Path</th>
-                  <th>Type</th>
-                  <th>Size</th>
-                  <th>Time</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({e, n}) => {
-                  const u = new URL(e.request.url);
-                  return (
-                    <tr key={e.id} onClick={() => setSelectedId(e.id)} className={e.id === selectedId ? 'sel' : ''}>
-                      <td>{n}</td>
-                      <td className={`m m-${e.request.method.toLowerCase()}`}>{e.request.method}</td>
-                      <td className={statusClass(e.response?.status)}>
-                        {e.state === 'aborted' ? 'ERR' : e.response?.status ?? '…'}
-                      </td>
-                      <td>{u.host}</td>
-                      <td>{u.pathname + u.search}</td>
-                      <td>{typeOf(e)}</td>
-                      <td>{e.response ? fmtSize(e.response.bodySize) : ''}</td>
-                      <td className={(e.timing.durationMs ?? 0) >= 1000 ? 'slow' : ''}>{fmtTime(e.timing.durationMs)}</td>
+            <div className='split'>
+              <div className='list'>
+                <table className="t">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Method</th>
+                      <th>Status</th>
+                      <th>Host</th>
+                      <th>Path</th>
+                      <th>Type</th>
+                      <th>Size</th>
+                      <th>Time</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {rows.length === 0 && (
-              <p className="empty">
-                {items.length === 0 ? 'No traffic captured yet.' : 'No requests match this filter.'}
-              </p>
-            )}
-          </div>
-          {detail && <DetailPanel ex={detail} onClose={() => {
-            setDetail(undefined)
-            setSelectedId(undefined)
-          }}/>}
-        </div>
-        <footer className='footer'>
-          <span>{rows.length} of {items.length} shown</span>
-          <span>{fmtSize(shownSize)}</span>
-        </footer>
+                  </thead>
+                  <tbody>
+                    {rows.map(({e, n}) => {
+                      const u = new URL(e.request.url);
+                      return (
+                        <tr key={e.id} onClick={() => setSelectedId(e.id)} className={e.id === selectedId ? 'sel' : ''}>
+                          <td>{n}</td>
+                          <td className={`m m-${e.request.method.toLowerCase()}`}>{e.request.method}</td>
+                          <td className={statusClass(e.response?.status)}>
+                            {e.state === 'aborted' ? 'ERR' : e.response?.status ?? '…'}
+                          </td>
+                          <td>{u.host}</td>
+                          <td>{u.pathname + u.search}</td>
+                          <td>{typeOf(e)}</td>
+                          <td>{e.response ? fmtSize(e.response.bodySize) : ''}</td>
+                          <td className={(e.timing.durationMs ?? 0) >= 1000 ? 'slow' : ''}>{fmtTime(e.timing.durationMs)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {rows.length === 0 && (
+                  <p className="empty">
+                    {items.length === 0 ? 'No traffic captured yet.' : 'No requests match this filter.'}
+                  </p>
+                )}
+              </div>
+              {detail && <DetailPanel ex={detail} onClose={() => {
+                setDetail(undefined)
+                setSelectedId(undefined)
+              }}/>}
+            </div>
+            <footer className='footer'>
+              <span>{rows.length} of {items.length} shown</span>
+              <span>{fmtSize(shownSize)}</span>
+            </footer>
+          </>
+        )}
+
+        
       </div>
     </>
   );

@@ -37,6 +37,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--quiet); }
 .dot.on { background: #3fb950; }
 
+.right { margin-left: auto; }
+a.action { display: inline-flex; align-items: center; color: var(--text); text-decoration: none; }
+.devices { flex: 1; min-height: 0; overflow: auto; padding: 24px 20px; }
+.devices section { max-width: 760px; margin-bottom: 16px; padding: 16px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.devices h1 { margin: 0 0 16px; font-size: 24px; }
+.devices h2 { margin: 0 0 8px; font-size: 16px; }
+.devices pre { margin: 8px 0; }
+.devices p code { margin-right: 8px; font-family: var(--mono); color: var(--accent); }
+
 /* ---------- filter ---------- */
 .filter {
   flex: none; height: 61px;

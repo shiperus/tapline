@@ -7,6 +7,7 @@ import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { networkInterfaces } from 'node:os';
 
 const PROXY_PORT = Number(process.env.TAPLINE_PROXY_PORT ?? 8000);
 const UI_PORT    = Number(process.env.TAPLINE_UI_PORT ?? 8080);
@@ -99,7 +100,13 @@ console.log(`Proxy listening on :${PROXY_PORT}`);
 const app = Fastify();
 await app.register(websocket);
 
-app.get('/api/v1/health', async () => ({ ok: true, proxyPort: PROXY_PORT }));
+app.get('/api/v1/health', async () => ({
+    ok: true,
+    proxyPort: PROXY_PORT,
+    addresses: Object.values(networkInterfaces()).flat()
+        .filter((a) => a && a.family === 'IPv4' && !a.internal)
+        .map((a) => a!.address),
+}));
 
 app.get('/api/v1/exchanges', async (req) => {
     const { limit } = req.query as { limit?: string };
@@ -135,6 +142,13 @@ app.get('/ca.pem', async (_req, reply) => {
     return reply
         .type('application/x-pem-file')
         .header('content-disposition', 'attachment; filename="tapline-ca.pem"')
+        .send(ca.cert);
+});
+
+app.get('/ca.crt', async (_req, reply) => {
+    return reply
+        .type('application/x-x509-ca-cert')
+        .header('content-disposition', 'attachment; filename="tapline-ca.crt"')
         .send(ca.cert);
 });
 
