@@ -102,7 +102,13 @@ function DetailPanel({ ex, onClose, onMock }: { ex: Exchange, onClose: () => voi
     setTimeout(() => setCopyLabel('Copy as cURL'), 1500)
   }
   const isWs = ex.response?.status === 101
-  
+  const [replayLabel, setReplayLabel] = useState('Replay')
+  const replay = async () => {
+    const r = await fetch(`/api/v1/exchanges/${ex.id}/replay`, { method: 'POST', headers: { 'x-tapline': '1' } }).catch(() => undefined)
+    setReplayLabel(r?.ok ? 'Sent' : r?.status === 422 ? 'Cannot replay files' : 'Replay failed')
+    setTimeout(() => setReplayLabel('Replay'), 1500)
+  }
+
   return (
     <>
       <section className='detail'>
@@ -117,6 +123,7 @@ function DetailPanel({ ex, onClose, onMock }: { ex: Exchange, onClose: () => voi
             ✕
           </button>
           <div className="url">{ex.request.url}</div>
+          {!isWs && <button type="button" className="action" onClick={replay}>{replayLabel}</button>}
           <button type="button" className="action" onClick={copyCurl}>{copyLabel}</button>
           {!isWs && <button type="button" className="action" onClick={onMock}>Mock this</button>}
           {ex.mock && <div className="note">Served by mock rule <b>{ex.mock}</b>. The real server was not contacted.</div>}

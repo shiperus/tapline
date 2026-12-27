@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { relayFor, sourceOf } from './sources.js';
 import { launchChrome } from './browser.js';
 import { MockStore, mockResponse } from './mocks.js';
+import { replay } from './replay.js';
 
 const PROXY_PORT = Number(process.env.TAPLINE_PROXY_PORT ?? 8000);
 const UI_PORT    = Number(process.env.TAPLINE_UI_PORT ?? 8080);
@@ -244,6 +245,22 @@ app.get('/api/v1/exchanges/:id', async (req, reply) => {
     const ex = store.get(id);
     if (!ex) return reply.code(404).send({ error: 'not_found' });
     return ex;
+});
+
+app.post('/api/v1/exchanges/:id/replay', async (req, reply) => {
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip);
+    if (!local || req.headers['x-tapline'] !== '1') return reply.code(403).send({ error: 'forbidden' });
+
+    const ex = store.get((req.params as { id: string }).id);
+    if (!ex) return reply.code(404).send({ error: 'not_found' });
+    if (ex.request.body?.includes('\uFFFD')) return reply.code(422).send({ error: 'binary_body' });
+    try {
+        await replay(ex, await relayFor('replay', 'Replay', PROXY_PORT));
+        return { ok: true };
+    } catch (e) {
+        console.error(e);
+        return reply.code(500).send({ error: 'replay_failed' });
+    }
 });
 
 app.delete('/api/v1/exchanges', async () => {
