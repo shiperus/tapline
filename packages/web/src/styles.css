@@ -1,0 +1,103 @@
+/* ---------- theme tokens (from the mockup / violet.dev) ---------- */
+:root {
+  --bg: #0f0d15;  --panel: #14111b;  --line: #2a2536;  --line-soft: #221d2c;
+  --ctrl: #352f43; --btn: #1c1826;   --sel: #2a2240;   --code: #0b0910;
+  --text: #ece9f2; --text-2: #cbc5d8; --muted: #a29bb3; --quiet: #9a93ab;
+  --accent: #b197fc;
+  --get: #8ab4ff; --post: #7ee787; --put: #ffb86b; --delete: #ff8787; --other: #e599f7;
+  --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 13px/1.4 Inter, system-ui, sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.muted { color: var(--muted); }
+.empty { color: var(--quiet); padding: 24px 20px; margin: 0; }
+
+/* ---------- layout: table left, detail right ---------- */
+.split  { display: flex; height: 100vh; }
+.list   { flex: 3 1 0; min-width: 0; overflow: auto; }
+.detail { flex: 2 1 0; min-width: 0; overflow: auto; background: var(--panel); border-left: 1px solid var(--line); }
+
+/* ---------- traffic table ---------- */
+.t { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 12.5px; }
+.t th {
+  position: sticky; top: 0; z-index: 1; background: var(--bg);
+  text-align: left; font-weight: 500; color: var(--quiet);
+  padding: 10px 12px; border-bottom: 1px solid var(--line-soft);
+}
+.t td {
+  padding: 8px 12px; border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.t tbody tr { cursor: pointer; }
+.t tbody tr:hover td { background: #1a1623; }
+.t tbody tr.sel td { background: var(--sel); }
+.t tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.t th:nth-child(1) { width: 5%; }
+.t th:nth-child(2) { width: 8%; }
+.t th:nth-child(3) { width: 7%; }
+.t th:nth-child(4) { width: 20%; }
+.t th:nth-child(5) { width: 36%; }
+.t th:nth-child(6) { width: 8%; }
+.t th:nth-child(7) { width: 8%; }
+.t th:nth-child(8) { width: 8%; }
+
+.t td:nth-child(7), .t td:nth-child(8),
+.t th:nth-child(7), .t th:nth-child(8) { text-align: right; }
+.t td:nth-child(1), .t td:nth-child(4), .t td:nth-child(6) { color: var(--muted); }
+.t td:nth-child(1), .t td:nth-child(5), .t td:nth-child(7), .t td:nth-child(8) { font-family: var(--mono); }
+.slow { color: var(--delete); }
+
+/* ---------- method + status colours ---------- */
+.m { font-family: var(--mono); font-weight: 700; color: var(--other); }
+.m-get { color: var(--get); }
+.m-post { color: var(--post); }
+.m-put, .m-patch { color: var(--put); }
+.m-delete { color: var(--delete); }
+
+.s   { font-family: var(--mono); color: var(--muted); }
+.s-2 { color: var(--post); }
+.s-3 { color: var(--muted); }
+.s-4 { color: var(--put); }
+.s-5 { color: var(--delete); }
+
+/* ---------- detail panel ---------- */
+.head {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  padding: 16px 20px; border-bottom: 1px solid var(--line);
+}
+.head .s { padding: 3px 8px; border: 1px solid currentColor; border-radius: 6px; font-size: 12px; }
+.url { flex-basis: 100%; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; word-break: break-all; }
+
+.tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.tabs button {
+  height: 40px; padding: 0 12px; background: none; border: none;
+  border-bottom: 2px solid transparent; color: var(--quiet); font-weight: 500;
+}
+.tabs button.on { color: #fff; border-bottom-color: var(--accent); }
+
+.detail h3 {
+  margin: 16px 20px 8px; font-size: 11px; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--quiet);
+}
+.detail > p.muted { margin: 0 20px; }
+
+.hdrs { margin: 0 20px; font-family: var(--mono); font-size: 12px; }
+.hdrs div { display: flex; gap: 12px; line-height: 1.6; }
+.hdrs dt { flex: 0 0 150px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.hdrs dd { margin: 0; min-width: 0; word-break: break-all; }
+
+pre {
+  margin: 0 20px 16px; padding: 14px; border-radius: 8px;
+  background: var(--code); border: 1px solid var(--line-soft);
+  font: 12px/1.6 var(--mono); color: var(--text-2);
+  white-space: pre-wrap; word-break: break-word;
+}
+
+/* ---------- scrollbars (Chrome/Edge) ---------- */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--ctrl); border-radius: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
