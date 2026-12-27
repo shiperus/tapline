@@ -14,9 +14,53 @@ body { background: var(--bg); color: var(--text); font: 13px/1.4 Inter, system-u
 button { font: inherit; color: inherit; cursor: pointer; }
 .muted { color: var(--muted); }
 .empty { color: var(--quiet); padding: 24px 20px; margin: 0; }
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* ---------- header ---------- */
+.header {
+  flex: none; height: 61px;
+  display: flex; align-items: center; gap: 12px; padding: 0 20px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.logo { margin-right: 8px; font-family: var(--mono); font-size: 16px; font-weight: 500; }
+.logo span { color: var(--accent); }
+
+.pill {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 999px; font-size: 12px;
+}
+.pill code { font-family: var(--mono); color: var(--muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--quiet); }
+.dot.on { background: #3fb950; }
+
+/* ---------- filter ---------- */
+.filter {
+  flex: none; height: 61px;
+  display: flex; align-items: center; gap: 8px; padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.filter input {
+  flex: 1; min-width: 0; height: 36px; padding: 0 12px;
+  border: 1px solid var(--ctrl); border-radius: 8px;
+  background: var(--code); color: var(--text); font: inherit;
+}
+.chip {
+  height: 32px; padding: 0 12px; border: 1px solid var(--ctrl); border-radius: 999px;
+  background: transparent; color: var(--text-2); font-size: 12px;
+}
+.chip.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.clear {
+  height: 32px; padding: 0 12px; border: 1px solid var(--ctrl); border-radius: 8px;
+  background: transparent; color: var(--delete); font-size: 12px;
+}
+.clear:disabled { opacity: .4; cursor: default; }
 
 /* ---------- layout: table left, detail right ---------- */
-.split  { display: flex; height: 100vh; }
+.split  { display: flex; flex: 1; min-height: 0; }
 .list   { flex: 3 1 0; min-width: 0; overflow: auto; }
 .detail { flex: 2 1 0; min-width: 0; overflow: auto; background: var(--panel); border-left: 1px solid var(--line); }
 
@@ -102,3 +146,10 @@ pre {
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--ctrl); border-radius: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+
+/* ---------- Footer ---------- */
+.footer {
+  flex: none; display: flex; gap: 16px; padding: 8px 20px;
+  border-top: 1px solid var(--line); color: var(--quiet); font-size: 12px;
+}

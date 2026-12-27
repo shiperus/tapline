@@ -98,12 +98,39 @@ function typeOf(ex: Exchange): string {
   return ct ? ct.split(';')[0].split('/')[1] ?? 'other' : '';
 }
 
+const FILTERS = ['All', 'JSON', 'Images', 'Errors'] as const;
+type Filter = (typeof FILTERS)[number];
+
+function matches(e: Exchange, filter: Filter, q: string): boolean {
+  const status = e.response?.status;
+  if (filter === 'JSON' && typeOf(e) !== 'json') return false;
+  if (filter === 'Images' && typeOf(e) !== 'image') return false;
+  if (filter === 'Errors' && e.state !== 'aborted' && (status ?? 0) < 400) return false;
+
+  const s = q.trim().toLowerCase();
+  if (!s) return true;
+  const u = new URL(e.request.url);
+  return `${u.host}${u.pathname}${u.search} ${status ?? ''}`.toLowerCase().includes(s);
+}
+
 export default function App() {
   const [items, setItems] = useState<Exchange[]>([]);
   const [selectedId, setSelectedId] = useState<string>()
   const [detail, setDetail] = useState<Exchange>()
-
   const selected = items.find((e) => e.id === selectedId)
+  const [proxyPort, setProxyPort] = useState<number>()
+  const [q, setQ] = useState('')
+  const [filter, setFilter] = useState<Filter>('All')
+  const rows = items
+    .map((e, index) => ({ e, n: items.length - index }))
+    .filter(({ e }) => matches(e, filter, q))
+
+  useEffect(() => {
+    fetch('/api/v1/health')
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then((h) => setProxyPort(h?.proxyPort))
+      .catch(() => setProxyPort(undefined))
+  }, [])
 
   useEffect(() => {
     fetch('/api/v1/exchanges')
@@ -132,48 +159,102 @@ export default function App() {
     fetch(`/api/v1/exchanges/${selectedId}`).then((r) => (r.ok ? r.json() : undefined)).then(setDetail)
   }, [selectedId, selected?.state])
 
+  const clearTraffic = async () => {
+    if (!confirm('Delete all captured traffic?')) return
+    const r = await fetch('/api/v1/exchanges', { method: 'DELETE' }).catch(() => undefined)
+    if (!r?.ok) alert('Could not clear traffic')
+  }
+
+  const shownSize = rows.reduce((sum, {e}) => sum + (e.response?.bodySize ?? 0), 0)
+
+
   return (
-    <div className='split'>
-      <div className='list'>
-        <table className="t">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Method</th>
-              <th>Status</th>
-              <th>Host</th>
-              <th>Path</th>
-              <th>Type</th>
-              <th>Size</th>
-              <th>Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((e, index) => {
-              const u = new URL(e.request.url);
-              return (
-                <tr key={e.id} onClick={() => setSelectedId(e.id)} className={e.id === selectedId ? 'sel' : ''}>
-                  <td>{items.length - index}</td>
-                  <td className={`m m-${e.request.method.toLowerCase()}`}>{e.request.method}</td>
-                  <td className={statusClass(e.response?.status)}>
-                    {e.state === 'aborted' ? 'ERR' : e.response?.status ?? '…'}
-                  </td>
-                  <td>{u.host}</td>
-                  <td>{u.pathname + u.search}</td>
-                  <td>{typeOf(e)}</td>
-                  <td>{e.response ? fmtSize(e.response.bodySize) : ''}</td>
-                  <td>{fmtTime(e.timing.durationMs)}</td>
+    <>
+      <div className='root'>
+        <header className='header'>
+          <span className='logo'>tap<span>line</span></span>
+          <div className='pill'>
+            <span className={proxyPort ? 'dot on' : 'dot'} aria-hidden="true" />
+            <span>{proxyPort ? 'Capturing' : 'Offline'}</span>
+            {proxyPort && <code>{location.hostname}:{proxyPort}</code>}
+          </div>
+        </header>
+
+        <div className='filter'>
+          <input
+            type="search"
+            aria-label="Filter requests"
+            placeholder="Filter by host, path or status…"
+            value={q}
+            onChange={(ev) => setQ(ev.target.value)}
+          />
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              className={f === filter ? 'chip on' : 'chip'}
+              aria-pressed={f === filter}
+              onClick={() => setFilter(f)}
+            >
+              {f}
+            </button>
+          ))}
+          <button type="button" className="clear" disabled={items.length === 0} onClick={clearTraffic}>
+            Clear traffic
+          </button>
+        </div>
+
+        <div className='split'>
+          <div className='list'>
+            <table className="t">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Method</th>
+                  <th>Status</th>
+                  <th>Host</th>
+                  <th>Path</th>
+                  <th>Type</th>
+                  <th>Size</th>
+                  <th>Time</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              </thead>
+              <tbody>
+                {rows.map(({e, n}) => {
+                  const u = new URL(e.request.url);
+                  return (
+                    <tr key={e.id} onClick={() => setSelectedId(e.id)} className={e.id === selectedId ? 'sel' : ''}>
+                      <td>{n}</td>
+                      <td className={`m m-${e.request.method.toLowerCase()}`}>{e.request.method}</td>
+                      <td className={statusClass(e.response?.status)}>
+                        {e.state === 'aborted' ? 'ERR' : e.response?.status ?? '…'}
+                      </td>
+                      <td>{u.host}</td>
+                      <td>{u.pathname + u.search}</td>
+                      <td>{typeOf(e)}</td>
+                      <td>{e.response ? fmtSize(e.response.bodySize) : ''}</td>
+                      <td className={(e.timing.durationMs ?? 0) >= 1000 ? 'slow' : ''}>{fmtTime(e.timing.durationMs)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {rows.length === 0 && (
+              <p className="empty">
+                {items.length === 0 ? 'No traffic captured yet.' : 'No requests match this filter.'}
+              </p>
+            )}
+          </div>
+          {detail && <DetailPanel ex={detail} onClose={() => {
+            setDetail(undefined)
+            setSelectedId(undefined)
+          }}/>}
+        </div>
+        <footer className='footer'>
+          <span>{rows.length} of {items.length} shown</span>
+          <span>{fmtSize(shownSize)}</span>
+        </footer>
       </div>
-      {detail && <DetailPanel ex={detail} onClose={() => {
-        setDetail(undefined)
-        setSelectedId(undefined)
-      }}/>}
-    </div>
-  
+    </>
   );
 }
