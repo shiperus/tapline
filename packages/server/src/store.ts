@@ -10,12 +10,14 @@ export interface Exchange {
   source?: string;
   mock?: string;
   request: { method: string; url: string; headers: Header[]; bodySize: number; body?: string };
-  response?: { status: number; statusText: string; headers: Header[]; bodySize: number; body?: string };
+  response?: { status: number; statusText: string; headers: Header[]; bodySize: number; body?: string; bodyDropped?: boolean };
   timing: { start: number; durationMs?: number };
   state: 'pending' | 'complete' | 'aborted';
   messages?: WsMessage[];
   messageCount?: number;
 }
+
+const MAX_BODIES = 50_000_000
 
 export class ExchangeStore extends EventEmitter {
   private items = new Map<string, Exchange>()
@@ -37,9 +39,21 @@ export class ExchangeStore extends EventEmitter {
     const ex = this.items.get(id)
     if (!ex) return
     patch(ex)
-    this.emit('event', { type, exchange: ex })  
+    this.trimBodies()
+    this.emit('event', { type, exchange: ex })
   }
 
+  private trimBodies() {
+    let total = 0
+    for (const { request, response } of [...this.items.values()].reverse()) {
+      total += (request.body?.length ?? 0) + (response?.body?.length ?? 0)
+      if (total > MAX_BODIES && response?.body) {
+        response.body = undefined
+        response.bodyDropped = true
+      }
+    }
+  }
+  
   addMessage(id: string, msg: WsMessage) {
     const ex = this.items.get(id)
     if (!ex) return

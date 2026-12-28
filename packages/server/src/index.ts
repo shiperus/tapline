@@ -24,7 +24,7 @@ const ALLOWED = ['127.0.0.1', '::1', ...(process.env.TAPLINE_ALLOW ?? '').split(
 const isAllowed = (ip: string) => ALLOWED.includes('*') || ALLOWED.includes(ip.replace('::ffff:', ''));
 const DATA_DIR = process.env.TAPLINE_DATA_DIR ?? './data';
 const ca = await loadOrCreateCA(path.join(DATA_DIR, 'ca'))
-const proxy = mockhttp.getLocal({https: {key: ca.key, cert: ca.cert}})
+const proxy = mockhttp.getLocal({https: {key: ca.key, cert: ca.cert}, recordTraffic: false})
 const store = new ExchangeStore()
 type CertResult = 'ok' | 'cert_not_trusted' | 'cert_check_timeout';
 const certChecks = new Map<string, (result: CertResult) => void>();
@@ -272,13 +272,16 @@ app.post('/api/v1/exchanges/:id/replay', async (req, reply) => {
     }
 });
 
-app.delete('/api/v1/exchanges', async () => {
+app.delete('/api/v1/exchanges', async (req, reply) => {
+    if (!isAllowed(req.ip) || req.headers['x-tapline'] !== '1') return reply.code(403).send({ error: 'forbidden' });
     store.clear();
     return { ok: true };
 });
 
 const sockets = new Set<any>();
-app.get('/api/v1/events', {websocket: true}, (socket) => {
+app.get('/api/v1/events', {websocket: true}, (socket, req) => {
+    const origin = req.headers.origin;
+    if (origin && URL.parse(origin)?.host !== req.headers.host) return socket.close(1008, 'forbidden');
     sockets.add(socket)
     socket.on('close', () => sockets.delete(socket))
 })

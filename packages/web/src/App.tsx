@@ -11,7 +11,7 @@ interface Exchange {
   source?: string;
   mock?: string;
   request: { method: string; url: string; headers: Header[]; bodySize: number; body?: string };
-  response?: { status: number; statusText: string; headers: Header[]; bodySize: number; body?: string };
+  response?: { status: number; statusText: string; headers: Header[]; bodySize: number; body?: string; bodyDropped?: boolean };
   timing: { start: number; durationMs?: number };
   state: 'pending' | 'complete' | 'aborted';
   messages?: WsMessage[];
@@ -134,7 +134,7 @@ function DetailPanel({ ex, onClose, onMock }: { ex: Exchange, onClose: () => voi
           <>
             {ex.request.body && (<><h3>Request body</h3><pre>{prettyBody(ex.request.body)}</pre></>)}
             <h3>Response body</h3>
-            {ex.response ? <pre>{prettyBody(ex.response.body)}</pre> : <p className="muted">Waiting for response…</p>}
+            {ex.response ? <pre>{ex.response.bodyDropped ? '(removed to save memory)' : prettyBody(ex.response.body)}</pre> : <p className="muted">Waiting for response…</p>}
           </>
         )}
       </section>
@@ -229,33 +229,53 @@ export default function App() {
   }
 
   useEffect(() => {
-    fetch('/api/v1/health')
-      .then((r) => (r.ok ? r.json() : undefined))
-      .then((h) => { setProxyPort(h?.proxyPort); setAddresses(h?.addresses ?? []) })
-      .catch(() => setProxyPort(undefined))
-  }, [])
+    let ws: WebSocket
+    let timer: number | undefined
+    let stopped = false
 
-  useEffect(() => {
-    fetch('/api/v1/exchanges')
-      .then((r) => r.json())
-      .then((data) => setItems(data));
+    const connect = () => {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+      ws = new WebSocket(`${proto}://${location.host}/api/v1/events`)
 
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${proto}://${location.host}/api/v1/events`);
-
-    ws.onmessage = (m) => {
-      const ev = JSON.parse(m.data);
-      if (ev.type === 'cleared') {
-        setItems([])
-        setSelectedId(undefined)
-      } else if (ev.type === 'exchange.request') {
-        setItems((prev) => [ev.exchange, ...prev]);
-      } else {
-         setItems((prev) => prev.map((x) => (x.id === ev.exchange.id ? ev.exchange : x)));
+      ws.onopen = async () => {
+        try {
+          const [health, exchanges] = await Promise.all(
+            ['/api/v1/health', '/api/v1/exchanges'].map((url) => fetch(url).then((r) => r.json())),
+          )
+          setProxyPort(health.proxyPort)
+          setAddresses(health.addresses)
+          setItems(exchanges)
+        } catch {
+          ws.close()
+        }
       }
-    };
-    return () => ws.close();
-  }, []);
+
+      ws.onmessage = (m) => {
+        const ev = JSON.parse(m.data)
+        if (ev.type === 'cleared') {
+          setItems([])
+          setSelectedId(undefined)
+        } else if (ev.type === 'exchange.request') {
+          setItems((prev) => [ev.exchange, ...prev.filter((x) => x.id !== ev.exchange.id)])
+        } else {
+          setItems((prev) => prev.map((x) => (x.id === ev.exchange.id ? ev.exchange : x)))
+        }
+      }
+
+      ws.onclose = () => {
+        if (stopped) return
+        setProxyPort(undefined)
+        timer = window.setTimeout(connect, 2000)
+      }
+    }
+
+    connect()
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      ws.close()
+    }
+  }, [])
 
   useEffect(() => {
     if(!selectedId) return setDetail(undefined)
@@ -264,7 +284,7 @@ export default function App() {
 
   const clearTraffic = async () => {
     if (!confirm('Delete all captured traffic?')) return
-    const r = await fetch('/api/v1/exchanges', { method: 'DELETE' }).catch(() => undefined)
+    const r = await fetch('/api/v1/exchanges', { method: 'DELETE', headers: { 'x-tapline': '1' } }).catch(() => undefined)
     if (!r?.ok) alert('Could not clear traffic')
   }
 
