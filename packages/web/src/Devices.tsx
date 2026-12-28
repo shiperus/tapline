@@ -19,6 +19,7 @@ const ERRORS: Record<string, string> = {
 }
 
 const IS_WINDOWS = /Windows/.test(navigator.userAgent)
+const REMOVE_SETUP = `powershell -c "Remove-Item HKCU:\\Software\\Classes\\tapline, (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) Tapline) -Recurse"`
 
 interface Tunnel { enabled: boolean; connected: boolean; command: string }
 
@@ -172,7 +173,7 @@ function CopyCommand({ command }: { command: string }) {
 }
 
 function chromeCommand(args: string, site: string) {
-  if (IS_WINDOWS) return `start chrome "--user-data-dir=$env:TEMP\\tapline-remote ${args} ${site}"`
+  if (IS_WINDOWS) return `powershell -c "start chrome ('--user-data-dir=' + [IO.Path]::GetTempPath() + 'tapline-remote ${args} ${site}')"`
   const chrome = /Mac/.test(navigator.userAgent) ? 'open -na "Google Chrome" --args' : 'google-chrome'
   return `${chrome} --user-data-dir=/tmp/tapline-remote ${args} '${site}'`
 }
@@ -195,12 +196,17 @@ function RemoteBrowser({ chromeArgs }: { chromeArgs: string }) {
       </div>
       {IS_WINDOWS ? (
         <>
-          <p><b>First time on this computer?</b> Run this once in PowerShell, so the button can open Chrome:</p>
-          <CopyCommand command={`irm ${location.origin}/api/v1/chrome-setup | iex`} />
+          <p><b>First time on this computer?</b> Run this once in a terminal, so the button can open Chrome:</p>
+          <CopyCommand command={`powershell -c "irm ${location.origin}/api/v1/chrome-setup | iex"`} />
           <details>
             <summary>Button not working?</summary>
-            <p>Run this in PowerShell instead:</p>
+            <p>Run this in a terminal instead:</p>
             <CopyCommand command={chromeCommand(chromeArgs, site)} />
+          </details>
+          <details>
+            <summary>Remove this setup</summary>
+            <p>Run this in a terminal to remove what the first-time setup added. The button will stop working on this computer.</p>
+            <CopyCommand command={REMOVE_SETUP} />
           </details>
         </>
       ) : (
