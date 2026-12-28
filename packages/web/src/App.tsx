@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Devices from './Devices';
 import Mocks, { type Draft, type MockRule } from './Mocks';
+import { copyText } from './copy';
 
 type Header = [string, string];
 interface WsMessage { dir: 'up' | 'down'; time: number; size: number; text?: string }
@@ -62,20 +63,6 @@ function toCurl({ request: r }: Exchange): string {
   if (r.body) parts.push(`--data-raw ${shq(r.body)}`);
   parts.push('--compressed');
   return parts.join(' \\\n  ');
-}
-
-async function copyText(text: string): Promise<boolean> {
-  if (navigator.clipboard) {
-    try { await navigator.clipboard.writeText(text); return true; } catch { /* use fallback */ }
-  }
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.style.position = 'fixed';
-  document.body.appendChild(ta);
-  ta.select();
-  const ok = document.execCommand('copy');
-  ta.remove();
-  return ok;
 }
 
 function Messages({ list }: { list: WsMessage[] }) {

@@ -15,6 +15,7 @@ import { relayFor, sourceOf } from './sources.js';
 import { launchChrome } from './browser.js';
 import { MockStore, mockResponse } from './mocks.js';
 import { replay } from './replay.js';
+import { TUNNEL_HOST, tunnelCommand, tunnelUp } from './tunnel.js';
 
 const PROXY_PORT = Number(process.env.TAPLINE_PROXY_PORT ?? 8000);
 const UI_PORT    = Number(process.env.TAPLINE_UI_PORT ?? 8080);
@@ -158,6 +159,12 @@ app.get('/api/v1/health', async () => ({
     addresses: Object.values(networkInterfaces()).flat()
         .filter((a) => a && a.family === 'IPv4' && !a.internal)
         .map((a) => a!.address),
+}));
+
+app.get('/api/v1/tunnel', async () => ({
+    enabled: !!TUNNEL_HOST,
+    connected: !!TUNNEL_HOST && await tunnelUp(),
+    command: TUNNEL_HOST ? tunnelCommand(UI_PORT) : '',
 }));
 
 app.get('/api/v1/devices', async (_req, reply) => {

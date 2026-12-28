@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { copyText } from './copy';
 
 interface Device { serial: string; state: string; name: string; on: boolean }
 
@@ -14,6 +15,31 @@ const CONFIG = `<network-security-config>
 const ERRORS: Record<string, string> = {
   cert_not_trusted: 'Not intercepting: the certificate is not installed. Click Send certificate, install it, then try again.',
   cert_check_timeout: 'Not intercepting: could not check the certificate. Unlock the device, open its browser once to finish setup, then try again.',
+  forbidden: 'This only works from http://localhost:8081 with the tunnel running, or on the computer Tapline runs on.',
+}
+
+interface Tunnel { enabled: boolean; connected: boolean; command: string }
+
+function TunnelBox({ tunnel }: { tunnel: Tunnel }) {
+  const [label, setLabel] = useState('Copy')
+  const copy = async () => {
+    setLabel((await copyText(tunnel.command)) ? 'Copied' : 'Copy failed')
+    setTimeout(() => setLabel('Copy'), 1500)
+  }
+  return (
+    <div className="tunnel">
+      <div role="status" className={tunnel.connected ? 'tunnel-status on' : 'tunnel-status'}>
+        <b>{tunnel.connected ? 'adb tunnel connected' : 'Tunnel not running'}</b>
+        <span className="muted">{tunnel.connected ? 'Emulators on your PC are listed below.' : 'Start it on your PC to see your emulators here.'}</span>
+      </div>
+      <p className="muted">With your emulator running, run this in a terminal on your PC:</p>
+      <div className="tunnel-command">
+        <code>{tunnel.command}</code>
+        <button className="action" onClick={copy}>{label}</button>
+      </div>
+      <p className="muted">Then open <a href="http://localhost:8081">http://localhost:8081</a> on your PC. Intercept, Mock and Replay only work from that address. To stop the tunnel, press Ctrl + C in the terminal.</p>
+    </div>
+  )
 }
 
 function AdbDevices() {
@@ -26,7 +52,19 @@ function AdbDevices() {
     setDevices(r?.ok ? await r.json() : [])
     setMsg(r?.ok ? '' : 'Could not reach adb.')
   }
-  useEffect(() => { load() }, [])
+  const [tunnel, setTunnel] = useState<Tunnel>()
+  const off = tunnel?.enabled && !tunnel.connected
+
+  useEffect(() => {
+    const check = async () => {
+      const r = await fetch('/api/v1/tunnel').catch(() => undefined)
+      if (r?.ok) setTunnel(await r.json())
+    }
+    check()
+    const timer = setInterval(check, 3000)
+    return () => clearInterval(timer)
+  }, [])
+  useEffect(() => { load() }, [tunnel?.connected])
 
   const act = async (serial: string, action: 'start' | 'stop' | 'cert') => {
     setBusy(true)
@@ -49,7 +87,8 @@ function AdbDevices() {
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7EE787" strokeWidth="2" strokeLinecap="round"><rect x="6" y="2" width="12" height="20" rx="2" /><path d="M11 18h2" /></svg>
         Android
       </h2>
-      {devices.length === 0 && <p className="muted">No devices found. Start an emulator, or connect a phone with USB debugging on.</p>}
+      {tunnel?.enabled && <TunnelBox tunnel={tunnel} />}
+      {!off && devices.length === 0 && <p className="muted">No devices found. Start an emulator, or connect a phone with USB debugging on.</p>}
       {devices.map((d) => (
         <div className="device" key={d.serial}>
           <div className="device-name"><b>{d.name}</b><code>{d.serial}</code></div>
@@ -65,7 +104,7 @@ function AdbDevices() {
         </div>
       ))}
       <button className="action" disabled={busy} onClick={load}>Refresh</button>
-      {msg && <p>{msg}</p>}
+      {!off && msg && <p>{msg}</p>}
       <p className="foot">Emulator not listed? In its Extended controls, open Settings › Proxy and enter it by hand. If Tapline runs on the same computer, use host <code>10.0.2.2</code>. Otherwise use the host under Other devices. The port is the same.</p>
     </section>
   );

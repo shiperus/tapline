@@ -1,8 +1,14 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { TUNNEL_HOST, TUNNEL_PORT, tunnelUp } from './tunnel.js';
 
 const run = promisify(execFile);
-const adb = async (...args: string[]) => (await run('adb', args, { timeout: 10_000 })).stdout.trim();
+const adb = async (...args: string[]) => {
+  if (TUNNEL_HOST && !(await tunnelUp())) throw new Error('The adb tunnel is not connected');
+  const all = TUNNEL_HOST ? ['-P', String(TUNNEL_PORT), ...args] : args;
+  return (await run('adb', all, { timeout: 10_000 })).stdout.trim();
+};
+const proxyAddress = (port: number) => `${TUNNEL_HOST ?? '127.0.0.1'}:${port}`;
 
 export async function listDevices(port: number) {
   const lines = (await adb('devices', '-l')).split('\n').map((l) => l.trim())
@@ -21,13 +27,13 @@ export async function listDevices(port: number) {
 }
 
 export async function startIntercept(serial: string, port: number, relayPort: number) {
-  await adb('-s', serial, 'reverse', `tcp:${port}`, `tcp:${relayPort}`);
-  await adb('-s', serial, 'shell', 'settings', 'put', 'global', 'http_proxy', `127.0.0.1:${port}`);
+  if (!TUNNEL_HOST) await adb('-s', serial, 'reverse', `tcp:${port}`, `tcp:${relayPort}`);
+  await adb('-s', serial, 'shell', 'settings', 'put', 'global', 'http_proxy', proxyAddress(port));
 }
 
 export async function stopIntercept(serial: string, port: number) {
   await adb('-s', serial, 'shell', 'settings', 'put', 'global', 'http_proxy', ':0');
-  await adb('-s', serial, 'reverse', '--remove', `tcp:${port}`).catch(() => {});
+  if (!TUNNEL_HOST) await adb('-s', serial, 'reverse', '--remove', `tcp:${port}`).catch(() => {});
 }
 
 export async function sendCert(serial: string, file: string) {
