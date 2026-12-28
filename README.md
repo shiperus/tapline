@@ -2,6 +2,8 @@
 
 See, replay and fake the network traffic of the apps and websites you build. Tapline is a self-hosted HTTPS debugging proxy with a web interface: click **Intercept** on an Android emulator, and its requests appear live in your browser.
 
+![Demo: intercept an emulator, find a failed checkout request, then fake a successful response](docs/demo.gif)
+
 ![Tapline showing captured requests, with one served by a mock rule](docs/traffic.png)
 
 ## Features
