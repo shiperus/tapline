@@ -27,8 +27,9 @@ function statusClass(s?: number): string {
 
 function fmtSize(size: number): string {
   if(size < 1024) return `${size} B`
-  if(size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`
+  const kb = size / 1024
+  const short = (n: number) => n.toFixed(n < 99.95 ? 1 : 0)
+  return kb < 1023.5 ? `${short(kb)} KB` : `${short(kb / 1024)} MB`
 }
 
 function fmtTime(ms?: number): string {

@@ -96,15 +96,14 @@ a.action { display: inline-flex; align-items: center; color: var(--text); text-d
 .t tbody tr:hover td { background: #1a1623; }
 .t tbody tr.sel td { background: var(--sel); }
 .t tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
-.t th:nth-child(1) { width: 5%; }
-.t th:nth-child(2) { width: 8%; }
-.t th:nth-child(3) { width: 7%; }
-.t th:nth-child(4) { width: 20%; }
-.t th:nth-child(5) { width: 26%; }
-.t th:nth-child(6) { width: 8%; }
-.t th:nth-child(7) { width: 8%; }
-.t th:nth-child(8) { width: 8%; }
-.t th:nth-child(5) { width: 26%; }
+/* Path has no width, so it takes the space that is left. */
+.t th:nth-child(1) { width: 56px; }
+.t th:nth-child(2) { width: 84px; }
+.t th:nth-child(3) { width: 64px; }
+.t th:nth-child(4) { width: 18%; }
+.t th:nth-child(6) { width: 68px; }
+.t th:nth-child(7) { width: 80px; }
+.t th:nth-child(8) { width: 76px; }
 .t th:nth-child(9) { width: 10%; }
 .t td:nth-child(9) { color: var(--muted); }
 .t td:nth-child(7), .t td:nth-child(8),

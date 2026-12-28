@@ -1,7 +1,10 @@
 {
   "name": "@tapline/web",
-  "private": true,
   "version": "0.0.0",
+  "description": "Tapline web interface",
+  "author": "shiperus",
+  "license": "MIT",
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
