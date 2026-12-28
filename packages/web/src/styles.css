@@ -26,7 +26,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 12px; padding: 0 20px;
   background: var(--panel); border-bottom: 1px solid var(--line);
 }
-.logo { margin-right: 8px; font-family: var(--mono); font-size: 16px; font-weight: 500; }
+.logo { display: flex; align-items: center; gap: 8px; margin-right: 8px; font-family: var(--mono); font-size: 16px; font-weight: 500; }
 .logo span { color: var(--accent); }
 
 .pill {

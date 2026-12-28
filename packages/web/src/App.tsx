@@ -195,6 +195,21 @@ function matches(e: Exchange, filter: Filter, q: string): boolean {
 
 const MAX_ROWS = 5000
 
+function Logo() {
+  return (
+    <div className="logo">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 64 64" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2" y="2" width="60" height="60" rx="13" fill="#0F0D15" stroke="#B197FC" strokeWidth="3" />
+        <path d="M20 20 L10 32 L20 44 M44 20 L54 32 L44 44" stroke="#ECE9F2" strokeWidth="5" />
+        <circle cx="30" cy="30" r="6.5" stroke="#B197FC" strokeWidth="4.5" />
+        <circle cx="30" cy="30" r="2.8" fill="#ECE9F2" />
+        <path d="M35.5 35.5 L40 40" stroke="#B197FC" strokeWidth="5" />
+      </svg>
+      <div>tap<span>line</span></div>
+    </div>
+  )
+}
+
 export default function App() {
   const [items, setItems] = useState<Exchange[]>([]);
   const [selectedId, setSelectedId] = useState<string>()
@@ -322,7 +337,7 @@ export default function App() {
     <>
       <div className='root'>
         <header className='header'>
-          <span className='logo'>tap<span>line</span></span>
+          <Logo />
           <div className='pill'>
             <span className={proxyPort ? 'dot on' : 'dot'} aria-hidden="true" />
             <span>{proxyPort ? 'Capturing' : 'Offline'}</span>
