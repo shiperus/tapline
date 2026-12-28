@@ -1,7 +1,7 @@
 ﻿import * as mockhttp from 'mockttp'
 import { loadOrCreateCA } from './ca.js'
 import { ExchangeStore, stripBodies } from './store.js'
-import Fastify from 'fastify';
+import Fastify, { type FastifyRequest } from 'fastify';
 import websocket from '@fastify/websocket';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
@@ -16,13 +16,15 @@ import { launchChrome } from './browser.js';
 import { MockStore, mockResponse } from './mocks.js';
 import { replay } from './replay.js';
 import { chromeSetup } from './chrome-setup.js';
+import { isLocalName, isProxied } from './guard.js';
 import { TUNNEL_HOST, tunnelCommand, tunnelUp } from './tunnel.js';
 
 const PROXY_PORT = Number(process.env.TAPLINE_PROXY_PORT ?? 8000);
 const UI_PORT    = Number(process.env.TAPLINE_UI_PORT ?? 8080);
 const HOST       = process.env.TAPLINE_HOST ?? '0.0.0.0';
 const ALLOWED = ['127.0.0.1', '::1', ...(process.env.TAPLINE_ALLOW ?? '').split(',').map((ip) => ip.trim()).filter(Boolean)];
-const isAllowed = (ip: string) => ALLOWED.includes('*') || ALLOWED.includes(ip.replace('::ffff:', ''));
+const isAllowed = (req: FastifyRequest) =>
+    !isProxied(req.socket) && (ALLOWED.includes('*') || ALLOWED.includes(req.ip.replace('::ffff:', '')));
 const DATA_DIR = process.env.TAPLINE_DATA_DIR ?? './data';
 const ca = await loadOrCreateCA(path.join(DATA_DIR, 'ca'))
 const proxy = mockhttp.getLocal({https: {key: ca.key, cert: ca.cert}, recordTraffic: false})
@@ -173,6 +175,10 @@ for (const d of await listDevices(PROXY_PORT).catch(() => [])) {
 console.log(`Proxy listening on :${PROXY_PORT}`);
 
 const app = Fastify();
+app.addHook('onRequest', async (req, reply) => {
+    reply.header('x-frame-options', 'DENY').header('content-security-policy', "frame-ancestors 'none'");
+    if (!isLocalName(req.headers.host)) return reply.code(403).send({ error: 'Open Tapline by its IP address instead.' });
+});
 await app.register(websocket);
 
 app.get('/api/v1/health', async () => ({
@@ -208,7 +214,7 @@ app.get('/api/v1/devices', async (_req, reply) => {
 });
 
 app.post('/api/v1/devices/:serial/:action', async (req, reply) => {
-    const local = isAllowed(req.ip);
+    const local = isAllowed(req);
     if (!local || req.headers['x-tapline'] !== '1') return reply.code(403).send({ error: 'forbidden' });
 
     const { serial, action } = req.params as { serial: string; action: string };
@@ -241,7 +247,7 @@ app.post('/api/v1/devices/:serial/:action', async (req, reply) => {
 });
 
 app.post('/api/v1/browser', async (req, reply) => {
-    const local = isAllowed(req.ip);
+    const local = isAllowed(req);
     if (!local || req.headers['x-tapline'] !== '1') return reply.code(403).send({ error: 'forbidden' });
 
     const input = (req.body as { url?: unknown } | undefined)?.url;
@@ -264,7 +270,7 @@ app.route({
     method: ['POST', 'PUT', 'DELETE'],
     url: '/api/v1/mocks/:id?',
     handler: async (req, reply) => {
-        const local = isAllowed(req.ip);
+        const local = isAllowed(req);
         if (!local || req.headers['x-tapline'] !== '1') return reply.code(403).send({ error: 'forbidden' });
 
         const { id = '' } = req.params as { id?: string };
@@ -290,7 +296,7 @@ app.get('/api/v1/exchanges/:id', async (req, reply) => {
 });
 
 app.post('/api/v1/exchanges/:id/replay', async (req, reply) => {
-    const local = isAllowed(req.ip);
+    const local = isAllowed(req);
     if (!local || req.headers['x-tapline'] !== '1') return reply.code(403).send({ error: 'forbidden' });
 
     const ex = store.get((req.params as { id: string }).id);
@@ -306,7 +312,7 @@ app.post('/api/v1/exchanges/:id/replay', async (req, reply) => {
 });
 
 app.delete('/api/v1/exchanges', async (req, reply) => {
-    if (!isAllowed(req.ip) || req.headers['x-tapline'] !== '1') return reply.code(403).send({ error: 'forbidden' });
+    if (!isAllowed(req) || req.headers['x-tapline'] !== '1') return reply.code(403).send({ error: 'forbidden' });
     store.clear();
     return { ok: true };
 });
