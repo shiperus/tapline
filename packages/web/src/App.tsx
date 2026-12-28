@@ -190,6 +190,12 @@ export default function App() {
   const [devices, setDevices] = useState<{ state: string; on: boolean }[]>()
   const connected = devices?.filter((d) => d.state === 'device') ?? []
   const intercepting = connected.filter((d) => d.on).length
+  const total = `${connected.length} ${connected.length === 1 ? 'device' : 'devices'}`
+  const deviceStatus = !devices ? 'No adb connection'
+    : connected.length === 0 ? 'No devices'
+    : intercepting === 0 ? `${total} ready`
+    : intercepting === connected.length ? `Intercepting ${total}`
+    : `Intercepting ${intercepting} of ${total}`
 
   useEffect(() => {
     const check = async () => {
@@ -277,11 +283,7 @@ export default function App() {
           </div>
           <button type="button" className="pill" onClick={() => setView('devices')}>
             <span className={intercepting ? 'dot on' : 'dot'} aria-hidden="true" />
-            <span>
-              {devices
-                ? `${connected.length} ${connected.length === 1 ? 'device' : 'devices'}${intercepting ? ` · ${intercepting} intercepting` : ''}`
-                : 'Devices not reachable'}
-            </span>
+            <span>{deviceStatus}</span>
           </button>
           {view === 'traffic' ? (
             <>
