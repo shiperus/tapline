@@ -1,6 +1,6 @@
 <h1><img src="packages/web/public/favicon.svg" width="32" alt=""> Tapline</h1>
 
-Tapline is a self-hosted HTTPS debugging proxy with a web interface, it allows you to see, replay and mock network traffic of the apps and websites that you build
+Tapline is a self-hosted HTTPS debugging proxy with a web interface, it allows you to see, replay and mock network traffic of the apps and websites that you build.
 
 ![Demo: intercept an emulator, find a failed checkout request, then fake a successful response](docs/demo.gif)
 
