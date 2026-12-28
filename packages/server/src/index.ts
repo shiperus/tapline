@@ -21,7 +21,7 @@ const PROXY_PORT = Number(process.env.TAPLINE_PROXY_PORT ?? 8000);
 const UI_PORT    = Number(process.env.TAPLINE_UI_PORT ?? 8080);
 const HOST       = process.env.TAPLINE_HOST ?? '0.0.0.0';
 const ALLOWED = ['127.0.0.1', '::1', ...(process.env.TAPLINE_ALLOW ?? '').split(',').map((ip) => ip.trim()).filter(Boolean)];
-const isAllowed = (ip: string) => ALLOWED.includes(ip.replace('::ffff:', ''));
+const isAllowed = (ip: string) => ALLOWED.includes('*') || ALLOWED.includes(ip.replace('::ffff:', ''));
 const DATA_DIR = process.env.TAPLINE_DATA_DIR ?? './data';
 const ca = await loadOrCreateCA(path.join(DATA_DIR, 'ca'))
 const proxy = mockhttp.getLocal({https: {key: ca.key, cert: ca.cert}})
