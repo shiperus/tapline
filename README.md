@@ -93,12 +93,6 @@ pnpm -F @tapline/web dev
 
 Run each in its own terminal, then open the address that Vite prints.
 
-## Roadmap
-
-- Login
-- Pairing real Android phones over Wi-Fi
-- Pause capture, request timing and breakpoints
-
 ## License
 
 [MIT](LICENSE)
