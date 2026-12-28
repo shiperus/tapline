@@ -45,11 +45,14 @@ function AdbDevices() {
 
   return (
     <section>
-      <h2>Android</h2>
+      <h2>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7EE787" strokeWidth="2" strokeLinecap="round"><rect x="6" y="2" width="12" height="20" rx="2" /><path d="M11 18h2" /></svg>
+        Android
+      </h2>
       {devices.length === 0 && <p className="muted">No devices found. Start an emulator, or connect a phone with USB debugging on.</p>}
       {devices.map((d) => (
         <div className="device" key={d.serial}>
-          <span>{d.name} <span className="muted">{d.serial}</span></span>
+          <div className="device-name"><b>{d.name}</b><code>{d.serial}</code></div>
           {d.state !== 'device' ? <span className="muted">{d.state}</span> : (
             <>
               <span className={d.on ? 'live' : 'muted'}>{d.on ? 'Intercepting' : 'Idle'}</span>
@@ -63,6 +66,7 @@ function AdbDevices() {
       ))}
       <button className="action" disabled={busy} onClick={load}>Refresh</button>
       {msg && <p>{msg}</p>}
+      <p className="foot">Emulator not listed? In its Extended controls, open Settings › Proxy and enter it by hand. If Tapline runs on the same computer, use host <code>10.0.2.2</code>. Otherwise use the host under Other devices. The port is the same.</p>
     </section>
   );
 }
@@ -86,11 +90,16 @@ function Browser() {
 
   return (
     <section>
-        <h2>Browser</h2>
+        <h2>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8AB4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18" /></svg>
+          Browser
+        </h2>
         <p>Open your site in a separate Chrome window connected to Tapline. Calls to localhost are captured too.</p>
         <form className="launch" onSubmit={(ev) => { ev.preventDefault(); launch() }}>
-            <input type="url" aria-label="Website address (optional)" placeholder="Your site, e.g. http://localhost:3000" value={url} onChange={(ev) => setUrl(ev.target.value)} />
-            <button type="submit" className="action">Launch Chrome</button>
+          <label>Website address (optional)
+            <input type="url" placeholder="http://localhost:3000" value={url} onChange={(ev) => setUrl(ev.target.value)} />
+          </label>
+          <button type="submit" className="action">Launch Chrome</button>
         </form>
         {msg && <p role="status">{msg}</p>}
     </section>
@@ -123,17 +132,20 @@ export default function Devices({ port, addresses }: { port?: number; addresses:
           <section>
             <h2>Tapline CA certificate</h2>
             <p>Lets Tapline read HTTPS traffic. For Android devices in the list, use Send certificate instead.</p>
-            <a className="action" href="/ca.crt">Download certificate</a>
+            <div className="buttons">
+              <a className="action" href="/ca.pem">Download .pem</a>
+              <a className="action" href="/ca.crt">Download .crt</a>
+            </div>
+            <p className="foot">The private key stays on the computer Tapline runs on. Anyone holding it could intercept every device that trusts this certificate.</p>
           </section>
 
           <section>
             <h2>Other devices</h2>
-            <p>For an iPhone, a phone without USB debugging, or another laptop on the same network.</p>
-            <p>1. Set a manual proxy in its Wi-Fi settings:</p>
-            <p>Host: {addresses.length ? addresses.map((a) => <code key={a}>{a}</code>) : 'not found'}</p>
-            <p>Port: <code>{port ?? 'unknown'}</code></p>
+            <p>For an iPhone, a phone without USB debugging, or another laptop on the same network. Set this as a manual proxy in its Wi-Fi settings:</p>
+            <div className="kv"><span>Host</span><span>{addresses.length ? addresses.map((a) => <code key={a}>{a}</code>) : 'not found'}</span></div>
+            <div className="kv"><span>Port</span><code>{port ?? 'unknown'}</code></div>
             {addresses.length > 1 && <p className="muted">Several hosts? Use the one on your Wi-Fi network.</p>}
-            <p>2. Open this on the device, then install and trust the certificate:</p>
+            <p>Then open this on the device, and install and trust the certificate:</p>
             <p><code>http://{host}:{uiPort}/ca.crt</code></p>
           </section>
         </aside>

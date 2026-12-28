@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://localhost:8080', ws: true },
       '/ca.crt': 'http://localhost:8080',
+      '/ca.pem': 'http://localhost:8080',
     }
   }
 })

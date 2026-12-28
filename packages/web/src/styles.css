@@ -184,15 +184,7 @@ pre {
 }
 
 /* ---------- Devices ---------- */
-.device { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
-.device > span:first-child { flex: 1; min-width: 0; }
 .live { color: var(--post); }
-.launch { display: flex; gap: 8px; }
-.launch input {
-  flex: 1; min-width: 0; height: 32px; padding: 0 12px;
-  border: 1px solid var(--ctrl); border-radius: 8px;
-  background: var(--code); color: var(--text); font: 12px var(--mono);
-}
 
 /* ---------- Mock rules ---------- */
 .mocks { flex: 1; min-height: 0; overflow: auto; padding: 24px 20px; }
@@ -231,3 +223,25 @@ pre {
 .action.danger { color: var(--delete); }
 
 .badge { margin-left: 6px; padding: 2px 6px; border-radius: 4px; background: var(--sel); color: var(--accent); font: 700 10px var(--mono); }
+
+/* ---------- Connect page ---------- */
+.devices h1, .devices h2 { font-family: 'Space Grotesk', Inter, sans-serif; }
+.devices h1 { font-size: 28px; letter-spacing: -.02em; }
+.devices h2 { display: flex; align-items: center; gap: 10px; }
+.devices .action { height: 36px; padding: 0 14px; }
+
+.device { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #121019; }
+.device-name { flex: 1 1 220px; min-width: 0; display: grid; gap: 2px; }
+.device-name code { color: var(--quiet); font: 11px var(--mono); }
+
+.launch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.launch label { flex: 1 1 260px; display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+.launch input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--ctrl); border-radius: 8px; background: var(--code); color: var(--text); font: 13px var(--mono); }
+.devices .launch .action { height: 40px; }
+
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 12px; }
+.kv > span:first-child { color: var(--quiet); }
+.kv > span:last-child { display: grid; text-align: right; }
+.kv code { font-family: var(--mono); }
+.devices .foot { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line-soft); color: var(--quiet); font-size: 12px; line-height: 1.5; }
