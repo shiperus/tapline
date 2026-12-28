@@ -15,8 +15,10 @@ const CONFIG = `<network-security-config>
 const ERRORS: Record<string, string> = {
   cert_not_trusted: 'Not intercepting: the certificate is not installed. Click Send certificate, install it, then try again.',
   cert_check_timeout: 'Not intercepting: could not check the certificate. Unlock the device, open its browser once to finish setup, then try again.',
-  forbidden: 'This computer is not allowed to do that. Add its IP address to TAPLINE_ALLOW on the Pi, then restart Tapline.',
+  forbidden: 'This computer is not allowed to do that. Add its IP address to the TAPLINE_ALLOW setting, then restart Tapline.',
 }
+
+const IS_WINDOWS = /Windows/.test(navigator.userAgent)
 
 interface Tunnel { enabled: boolean; connected: boolean; command: string }
 
@@ -30,9 +32,9 @@ function TunnelBox({ tunnel }: { tunnel: Tunnel }) {
     <div className="tunnel">
       <div role="status" className={tunnel.connected ? 'tunnel-status on' : 'tunnel-status'}>
         <b>{tunnel.connected ? 'adb tunnel connected' : 'Tunnel not running'}</b>
-        <span className="muted">{tunnel.connected ? 'Emulators on your PC are listed below.' : 'Start it on your PC to see your emulators here.'}</span>
+        <span className="muted">{tunnel.connected ? 'Emulators on your computer are listed below.' : 'Start it on your computer to see your emulators here.'}</span>
       </div>
-      <p className="muted">With your emulator running, run this in a terminal on your PC:</p>
+      <p className="muted">With your emulator running, run this in a terminal on your computer:</p>
       <div className="tunnel-command">
         <code>{tunnel.command}</code>
         <button className="action" onClick={copy}>{label}</button>
@@ -155,32 +157,59 @@ function Browser() {
   );
 }
 
-function RemoteBrowser({ chromeArgs }: { chromeArgs: string }) {
-  const [url, setUrl] = useState(localStorage.getItem('launchUrl') ?? '')
+function CopyCommand({ command }: { command: string }) {
   const [label, setLabel] = useState('Copy')
-  const site = URL.canParse(url) ? new URL(url).href : 'https://chrome.tapline.check/'
-  const command = `start chrome "${chromeArgs} ${site.replaceAll('$', '%24').replaceAll('`', '%60')}"`
-
   const copy = async () => {
-    localStorage.setItem('launchUrl', url)
     setLabel((await copyText(command)) ? 'Copied' : 'Copy failed')
     setTimeout(() => setLabel('Copy'), 1500)
   }
+  return (
+    <div className="tunnel-command">
+      <code>{command}</code>
+      <button type="button" className="action" onClick={copy}>{label}</button>
+    </div>
+  )
+}
+
+function chromeCommand(args: string, site: string) {
+  if (IS_WINDOWS) return `start chrome "--user-data-dir=$env:TEMP\\tapline-remote ${args} ${site}"`
+  const chrome = /Mac/.test(navigator.userAgent) ? 'open -na "Google Chrome" --args' : 'google-chrome'
+  return `${chrome} --user-data-dir=/tmp/tapline-remote ${args} '${site}'`
+}
+
+function RemoteBrowser({ chromeArgs }: { chromeArgs: string }) {
+  const [url, setUrl] = useState(localStorage.getItem('launchUrl') ?? '')
+  const site = (URL.canParse(url) ? new URL(url).href : 'https://chrome.tapline.check/')
+    .replaceAll('$', '%24').replaceAll('`', '%60').replaceAll("'", '%27')
+  const save = () => localStorage.setItem('launchUrl', url)
 
   return (
     <section>
       <h2>Browser</h2>
-      <p>Tapline runs on another computer, so it cannot open Chrome here. Paste this into PowerShell on your PC to open a separate Chrome window connected to Tapline.</p>
+      <p>Open a site on this computer in a separate Chrome window connected to Tapline.</p>
       <div className="launch">
         <label>Website address (optional)
-          <input type="url" placeholder="https://example.com" value={url} onChange={(ev) => setUrl(ev.target.value)} />
+          <input type="url" placeholder="https://example.com" value={url} onChange={(ev) => setUrl(ev.target.value)} onBlur={save} />
         </label>
+        {IS_WINDOWS && <a className="action primary" href={`tapline://open?url=${encodeURIComponent(site)}`} onClick={save}>Launch Chrome</a>}
       </div>
-      <div className="tunnel-command">
-        <code>{command}</code>
-        <button type="button" className="action" onClick={copy}>{label}</button>
-      </div>
-      <p className="foot">Requests to localhost are not captured this way. To capture them, open your site with your PC's network address, or run Tapline on your PC.</p>
+      {IS_WINDOWS ? (
+        <>
+          <p><b>First time on this computer?</b> Run this once in PowerShell, so the button can open Chrome:</p>
+          <CopyCommand command={`irm ${location.origin}/api/v1/chrome-setup | iex`} />
+          <details>
+            <summary>Button not working?</summary>
+            <p>Run this in PowerShell instead:</p>
+            <CopyCommand command={chromeCommand(chromeArgs, site)} />
+          </details>
+        </>
+      ) : (
+        <>
+          <p>Run this in a terminal on this computer:</p>
+          <CopyCommand command={chromeCommand(chromeArgs, site)} />
+        </>
+      )}
+      <p className="foot">Requests to localhost are not captured this way. To capture them, open your site with this computer's network address, or run Tapline on this computer.</p>
     </section>
   )
 }

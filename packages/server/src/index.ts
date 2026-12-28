@@ -15,6 +15,7 @@ import { relayFor, sourceOf } from './sources.js';
 import { launchChrome } from './browser.js';
 import { MockStore, mockResponse } from './mocks.js';
 import { replay } from './replay.js';
+import { chromeSetup } from './chrome-setup.js';
 import { TUNNEL_HOST, tunnelCommand, tunnelUp } from './tunnel.js';
 
 const PROXY_PORT = Number(process.env.TAPLINE_PROXY_PORT ?? 8000);
@@ -183,7 +184,6 @@ app.get('/api/v1/health', async () => ({
 }));
 
 const chromeArgs = [
-    '--user-data-dir=$env:TEMP\\tapline-pi',
     `--proxy-server=http://${TUNNEL_HOST}:${PROXY_PORT}`,
     `--ignore-certificate-errors-spki-list=${await mockhttp.generateSPKIFingerprint(ca.cert)}`,
     '--no-first-run',
@@ -196,6 +196,11 @@ app.get('/api/v1/tunnel', async () => ({
     command: TUNNEL_HOST ? tunnelCommand() : '',
     chromeArgs: TUNNEL_HOST ? chromeArgs : '',
 }));
+
+app.get('/api/v1/chrome-setup', async (_req, reply) => {
+    if (!TUNNEL_HOST) return reply.code(404).send({ error: 'not_found' });
+    return reply.type('text/plain; charset=utf-8').send(chromeSetup(chromeArgs));
+});
 
 app.get('/api/v1/devices', async (_req, reply) => {
     try { return await listDevices(PROXY_PORT); }
