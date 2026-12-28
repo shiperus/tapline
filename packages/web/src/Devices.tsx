@@ -15,7 +15,7 @@ const CONFIG = `<network-security-config>
 const ERRORS: Record<string, string> = {
   cert_not_trusted: 'Not intercepting: the certificate is not installed. Click Send certificate, install it, then try again.',
   cert_check_timeout: 'Not intercepting: could not check the certificate. Unlock the device, open its browser once to finish setup, then try again.',
-  forbidden: 'This only works from http://localhost:8081 with the tunnel running, or on the computer Tapline runs on.',
+  forbidden: 'This computer is not allowed to do that. Add its IP address to TAPLINE_ALLOW on the Pi, then restart Tapline.',
 }
 
 interface Tunnel { enabled: boolean; connected: boolean; command: string }
@@ -37,7 +37,7 @@ function TunnelBox({ tunnel }: { tunnel: Tunnel }) {
         <code>{tunnel.command}</code>
         <button className="action" onClick={copy}>{label}</button>
       </div>
-      <p className="muted">Then open <a href="http://localhost:8081">http://localhost:8081</a> on your PC. Intercept, Mock and Replay only work from that address. To stop the tunnel, press Ctrl + C in the terminal.</p>
+      <p className="muted">To finish, click Stop on each device first, then press Ctrl + C in the terminal. Devices you don't stop keep sending their traffic to Tapline.</p>
     </div>
   )
 }

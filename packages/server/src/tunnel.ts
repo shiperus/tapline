@@ -15,5 +15,5 @@ export function tunnelUp(): Promise<boolean> {
   });
 }
 
-export const tunnelCommand = (uiPort: number) =>
-  `ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -R ${TUNNEL_PORT}:127.0.0.1:5037 -L 8081:127.0.0.1:${uiPort} ${userInfo().username}@${TUNNEL_HOST}`;
+export const tunnelCommand =  () =>
+  `ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -R ${TUNNEL_PORT}:127.0.0.1:5037 ${userInfo().username}@${TUNNEL_HOST}`;

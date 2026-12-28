@@ -15,14 +15,15 @@ export async function listDevices(port: number) {
     .filter((l) => /^\S+\s+(device|offline|unauthorized)\b/.test(l));
   return Promise.all(lines.map(async (line) => {
     const [serial, state] = line.split(/\s+/);
+    const nameArgs = TUNNEL_HOST ? ['shell', 'getprop', 'ro.boot.qemu.avd_name'] : ['emu', 'avd', 'name'];
     const avd = serial.startsWith('emulator-') && state === 'device'
-      ? (await adb('-s', serial, 'emu', 'avd', 'name').catch(() => '')).split(/[\r\n]/)[0]
+      ? (await adb('-s', serial, ...nameArgs).catch(() => '')).split(/[\r\n]/)[0]
       : '';
     const name = (avd || line.match(/model:(\S+)/)?.[1] || serial).replaceAll('_', ' ');
     const proxy = state === 'device'
       ? await adb('-s', serial, 'shell', 'settings', 'get', 'global', 'http_proxy').catch(() => '')
       : '';
-    return { serial, state, name, on: proxy === `127.0.0.1:${port}` };
+    return { serial, state, name, on: proxy === proxyAddress(port) };
   }));
 }
 
