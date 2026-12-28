@@ -6,6 +6,7 @@ export interface WsMessage { dir: 'up' | 'down'; time: number; size: number; tex
 
 export interface Exchange {
   id: string;
+  n?: number;
   clientIp?: string;
   source?: string;
   mock?: string;
@@ -22,12 +23,14 @@ const MAX_BODIES = 50_000_000
 
 export class ExchangeStore extends EventEmitter {
   private items = new Map<string, Exchange>()
+  private count = 0
 
   constructor(private readonly max = 5000) { super() }
 
   addRequest(ex: Exchange) {
     const mapItems = this.items
     const max = this.max
+    ex.n = ++this.count
     mapItems.set(ex.id, ex)
     if (mapItems.size > max){
         const oldestId = this.items.keys().next().value
@@ -73,6 +76,7 @@ export class ExchangeStore extends EventEmitter {
 
   clear() {
     this.items.clear()
+    this.count = 0
     this.emit('event', { type: 'cleared' })
   }
 

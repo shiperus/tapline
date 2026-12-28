@@ -8,6 +8,7 @@ interface WsMessage { dir: 'up' | 'down'; time: number; size: number; text?: str
 
 interface Exchange {
   id: string;
+  n: number;
   source?: string;
   mock?: string;
   tlsError?: string;
@@ -192,6 +193,8 @@ function matches(e: Exchange, filter: Filter, q: string): boolean {
   return `${u.host}${u.pathname}${u.search} ${status ?? ''}`.toLowerCase().includes(s);
 }
 
+const MAX_ROWS = 5000
+
 export default function App() {
   const [items, setItems] = useState<Exchange[]>([]);
   const [selectedId, setSelectedId] = useState<string>()
@@ -200,9 +203,7 @@ export default function App() {
   const [proxyPort, setProxyPort] = useState<number>()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('All')
-  const rows = items
-    .map((e, index) => ({ e, n: items.length - index }))
-    .filter(({ e }) => matches(e, filter, q))
+  const rows = items.filter((e) => matches(e, filter, q))
   const [addresses, setAddresses] = useState<string[]>([])
   const [view, setView] = useState<'traffic' | 'devices' | 'mocks'>('traffic')
   const [mocks, setMocks] = useState<MockRule[]>([])
@@ -261,7 +262,7 @@ export default function App() {
       ws.onopen = async () => {
         try {
           const [health, exchanges] = await Promise.all(
-            ['/api/v1/health', '/api/v1/exchanges'].map((url) => fetch(url).then((r) => r.json())),
+            ['/api/v1/health', `/api/v1/exchanges?limit=${MAX_ROWS}`].map((url) => fetch(url).then((r) => r.json())),
           )
           setProxyPort(health.proxyPort)
           setAddresses(health.addresses)
@@ -277,7 +278,7 @@ export default function App() {
           setItems([])
           setSelectedId(undefined)
         } else if (ev.type === 'exchange.request') {
-          setItems((prev) => [ev.exchange, ...prev.filter((x) => x.id !== ev.exchange.id)])
+          setItems((prev) => [ev.exchange, ...prev.filter((x) => x.id !== ev.exchange.id)].slice(0, MAX_ROWS))
         } else {
           setItems((prev) => prev.map((x) => (x.id === ev.exchange.id ? ev.exchange : x)))
         }
@@ -314,7 +315,7 @@ export default function App() {
     if (!r?.ok) alert('Could not clear traffic')
   }
 
-  const shownSize = rows.reduce((sum, {e}) => sum + (e.response?.bodySize ?? 0), 0)
+  const shownSize = rows.reduce((sum, e) => sum + (e.response?.bodySize ?? 0), 0)
 
 
   return (
@@ -386,11 +387,11 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map(({e, n}) => {
+                    {rows.map((e) => {
                       const u = new URL(e.request.url);
                       return (
                         <tr key={e.id} onClick={() => setSelectedId(e.id)} className={e.id === selectedId ? 'sel' : ''}>
-                          <td>{n}</td>
+                           <td>{e.n}</td>
                           <td className={`m m-${e.request.method.toLowerCase()}`}>{e.request.method}</td>
                           <td className={statusClass(e.response?.status)}>
                             {e.state === 'aborted' ? 'ERR' : e.response?.status ?? '…'}

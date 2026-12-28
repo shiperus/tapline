@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export interface MockRule {
@@ -22,14 +22,29 @@ function parseRule(input: unknown): Omit<MockRule, 'id'> | undefined {
   return { on: r.on !== false, name, method: r.method, url: url.href, status: r.status!, delay: r.delay!, body: r.body };
 }
 
+function loadRules(file: string): MockRule[] {
+  if (!existsSync(file)) return [];
+  const text = readFileSync(file, 'utf8');
+  try {
+    const rules = JSON.parse(text);
+    if (Array.isArray(rules)) return rules;
+  } catch { /* handled below */ }
+  renameSync(file, `${file}.broken`);
+  console.error(`Mock rules could not be read. Starting without them. The old file is now ${file}.broken`);
+  return [];
+}
+
 export class MockStore {
   private rules: MockRule[];
 
   constructor(private readonly file: string) {
-    this.rules = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+     this.rules = loadRules(file);
   }
 
-  private save() { writeFileSync(this.file, JSON.stringify(this.rules, null, 2)); }
+  private save() {
+    writeFileSync(`${this.file}.tmp`, JSON.stringify(this.rules, null, 2));
+    renameSync(`${this.file}.tmp`, this.file);
+  }
 
   list() { return this.rules; }
 
