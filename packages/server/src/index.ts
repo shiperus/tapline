@@ -127,10 +127,29 @@ await proxy.on('websocket-close', (ws) => {
     }, 'exchange.response')
 })
 
+const tlsFailures = new Map<string, number>();
 await proxy.on('tls-client-error', (e) => {
-    const host = e.tlsMetadata.sniHostname ?? 'unknown host';
+    const sni = e.tlsMetadata.sniHostname;
+    const host = sni && URL.canParse(`https://${sni}/`) ? sni : 'unknown-host';
     console.warn(`HTTPS failed: ${host} (${e.failureCause})`);
     certChecks.get(host)?.('cert_not_trusted');
+    if (host.endsWith('.tapline.check')) return;
+
+    const source = sourceOf(e.remoteIpAddress, e.remotePort);
+    const key = `${source} ${host}`;
+    const now = Date.now();
+    if (now - (tlsFailures.get(key) ?? 0) < 10_000) return;
+    tlsFailures.set(key, now);
+
+    store.addRequest({
+        id: randomUUID(),
+        clientIp: e.remoteIpAddress,
+        source,
+        tlsError: e.failureCause,
+        request: { method: 'TLS', url: `https://${host}/`, headers: [], bodySize: 0 },
+        timing: { start: now },
+        state: 'aborted',
+    });
 });
 
 const recordMessage = (m: { streamId: string; direction: 'sent' | 'received'; content: Uint8Array; isBinary: boolean }) => {

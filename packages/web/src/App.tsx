@@ -10,6 +10,7 @@ interface Exchange {
   id: string;
   source?: string;
   mock?: string;
+  tlsError?: string;
   request: { method: string; url: string; headers: Header[]; bodySize: number; body?: string };
   response?: { status: number; statusText: string; headers: Header[]; bodySize: number; body?: string; bodyDropped?: boolean };
   timing: { start: number; durationMs?: number };
@@ -141,6 +142,26 @@ function DetailPanel({ ex, onClose, onMock }: { ex: Exchange, onClose: () => voi
       
     </>
   );
+}
+
+function TlsFailure({ ex, onClose }: { ex: Exchange, onClose: () => void }) {
+  return (
+    <section className="detail">
+      <div className="head">
+        <span className="m">TLS</span>
+        <span className="s s-5">HTTPS failed</span>
+        {ex.source && <span className="muted">from {ex.source}</span>}
+        <button type="button" className="close" aria-label="Close" onClick={onClose}>✕</button>
+        <div className="url">{new URL(ex.request.url).host}</div>
+        <div className="note">
+          {ex.tlsError === 'cert-rejected'
+            ? 'The app does not trust the Tapline certificate, so this request could not be read.'
+            : 'The app closed the connection before it was secure. It probably does not trust the Tapline certificate.'}
+        </div>
+        <p className="muted">Is this your own app? Install the certificate and add the debug build setting from the Connect page. Other apps, and apps that use certificate pinning, usually cannot be read.</p>
+      </div>
+    </section>
+  )
 }
 
 function typeOf(ex: Exchange): string {
@@ -282,6 +303,11 @@ export default function App() {
     fetch(`/api/v1/exchanges/${selectedId}`).then((r) => (r.ok ? r.json() : undefined)).then(setDetail)
   }, [selectedId, selected?.state, selected?.response?.status, selected?.messageCount])
 
+  const closeDetail = () => {
+    setDetail(undefined)
+    setSelectedId(undefined)
+  }
+
   const clearTraffic = async () => {
     if (!confirm('Delete all captured traffic?')) return
     const r = await fetch('/api/v1/exchanges', { method: 'DELETE', headers: { 'x-tapline': '1' } }).catch(() => undefined)
@@ -386,10 +412,8 @@ export default function App() {
                   </p>
                 )}
               </div>
-              {detail && <DetailPanel ex={detail} onMock={() => openMocks(detail)} onClose={() => {
-                setDetail(undefined)
-                setSelectedId(undefined)
-              }}/>}
+              {detail?.tlsError ? <TlsFailure ex={detail} onClose={closeDetail} />
+                : detail && <DetailPanel ex={detail} onMock={() => openMocks(detail)} onClose={closeDetail} />}
             </div>
             <footer className='footer'>
               <span>{rows.length} of {items.length} shown</span>

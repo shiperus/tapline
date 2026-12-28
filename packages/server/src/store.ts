@@ -9,6 +9,7 @@ export interface Exchange {
   clientIp?: string;
   source?: string;
   mock?: string;
+  tlsError?: string;
   request: { method: string; url: string; headers: Header[]; bodySize: number; body?: string };
   response?: { status: number; statusText: string; headers: Header[]; bodySize: number; body?: string; bodyDropped?: boolean };
   timing: { start: number; durationMs?: number };
@@ -53,7 +54,7 @@ export class ExchangeStore extends EventEmitter {
       }
     }
   }
-  
+
   addMessage(id: string, msg: WsMessage) {
     const ex = this.items.get(id)
     if (!ex) return

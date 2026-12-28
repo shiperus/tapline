@@ -19,7 +19,7 @@ export function relayFor(serial: string, name: string, proxyPort: number): Promi
         client.on('error', () => up.destroy());
         up.on('error', () => client.destroy());
         client.on('close', () => up.destroy());
-        up.on('close', () => { if (port) names.delete(port); client.destroy(); });
+        up.on('close', () => { if (port) setTimeout(() => names.delete(port!), 1000); client.destroy(); });
       });
       server.on('error', reject);
       server.listen(0, '127.0.0.1', () => resolve((server.address() as net.AddressInfo).port));
