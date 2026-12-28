@@ -39,8 +39,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .right { margin-left: auto; }
 a.action { display: inline-flex; align-items: center; color: var(--text); text-decoration: none; }
-.devices { flex: 1; min-height: 0; overflow: auto; padding: 24px 20px; }
-.devices section { max-width: 760px; margin-bottom: 16px; padding: 16px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.devices { flex: 1; min-height: 0; overflow: auto; padding: 24px max(20px, calc((100% - 1280px) / 2)); }
+.devices > p { margin: -8px 0 20px; }
+.devices-cols { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.devices-main, .devices-side { min-width: 0; display: grid; gap: 20px; }
+.devices-main { flex: 999 1 560px; }
+.devices-side { flex: 1 1 300px; }
+.devices section { min-width: 0; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.devices code { word-break: break-all; }
 .devices h1 { margin: 0 0 16px; font-size: 24px; }
 .devices h2 { margin: 0 0 8px; font-size: 16px; }
 .devices pre { margin: 8px 0; }
