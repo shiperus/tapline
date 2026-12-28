@@ -187,6 +187,20 @@ export default function App() {
   const [mocks, setMocks] = useState<MockRule[]>([])
   const [draft, setDraft] = useState<Draft>()
   const mocksOn = mocks.filter((r) => r.on).length
+  const [devices, setDevices] = useState<{ state: string; on: boolean }[]>()
+  const connected = devices?.filter((d) => d.state === 'device') ?? []
+  const intercepting = connected.filter((d) => d.on).length
+
+  useEffect(() => {
+    const check = async () => {
+      if (document.hidden) return
+      const r = await fetch('/api/v1/devices').catch(() => undefined)
+      setDevices(r?.ok ? await r.json() : undefined)
+    }
+    check()
+    const timer = setInterval(check, 5000)
+    return () => clearInterval(timer)
+  }, [])
 
   const loadMocks = async () => {
     const r = await fetch('/api/v1/mocks').catch(() => undefined)
@@ -261,6 +275,14 @@ export default function App() {
             <span>{proxyPort ? 'Capturing' : 'Offline'}</span>
             {proxyPort && <code>{location.hostname}:{proxyPort}</code>}
           </div>
+          <button type="button" className="pill" onClick={() => setView('devices')}>
+            <span className={intercepting ? 'dot on' : 'dot'} aria-hidden="true" />
+            <span>
+              {devices
+                ? `${connected.length} ${connected.length === 1 ? 'device' : 'devices'}${intercepting ? ` · ${intercepting} intercepting` : ''}`
+                : 'Devices not reachable'}
+            </span>
+          </button>
           {view === 'traffic' ? (
             <>
               <button type="button" className="action right" onClick={() => openMocks()}>

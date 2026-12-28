@@ -34,6 +34,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border: 1px solid var(--line); border-radius: 999px; font-size: 12px;
 }
 .pill code { font-family: var(--mono); color: var(--muted); }
+button.pill { background: transparent; }
+button.pill:hover { background: var(--btn); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--quiet); }
 .dot.on { background: #3fb950; }
 
