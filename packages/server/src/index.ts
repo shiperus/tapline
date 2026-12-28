@@ -182,10 +182,19 @@ app.get('/api/v1/health', async () => ({
         .map((a) => a!.address),
 }));
 
+const chromeArgs = [
+    '--user-data-dir=$env:TEMP\\tapline-pi',
+    `--proxy-server=http://${TUNNEL_HOST}:${PROXY_PORT}`,
+    `--ignore-certificate-errors-spki-list=${await mockhttp.generateSPKIFingerprint(ca.cert)}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+].join(' ');
+
 app.get('/api/v1/tunnel', async () => ({
     enabled: !!TUNNEL_HOST,
     connected: !!TUNNEL_HOST && await tunnelUp(),
     command: TUNNEL_HOST ? tunnelCommand() : '',
+    chromeArgs: TUNNEL_HOST ? chromeArgs : '',
 }));
 
 app.get('/api/v1/devices', async (_req, reply) => {

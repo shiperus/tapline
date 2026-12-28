@@ -113,7 +113,15 @@ function AdbDevices() {
 function Browser() {
   const [url, setUrl] = useState(localStorage.getItem('launchUrl') ?? '')
   const [msg, setMsg] = useState('')
+  const [chromeArgs, setChromeArgs] = useState('')
 
+  useEffect(() => {
+    fetch('/api/v1/tunnel')
+      .then((r) => r.json())
+      .then((t) => setChromeArgs(t.chromeArgs ?? ''))
+      .catch(() => {})
+  }, [])
+  
   const launch = async () => {
     localStorage.setItem('launchUrl', url)
     const r = await fetch('/api/v1/browser', {
@@ -127,6 +135,8 @@ function Browser() {
     else setMsg('Could not open Chrome. Check the server log.')
   }
 
+  if (chromeArgs) return <RemoteBrowser chromeArgs={chromeArgs} />    
+  
   return (
     <section>
         <h2>
@@ -143,6 +153,36 @@ function Browser() {
         {msg && <p role="status">{msg}</p>}
     </section>
   );
+}
+
+function RemoteBrowser({ chromeArgs }: { chromeArgs: string }) {
+  const [url, setUrl] = useState(localStorage.getItem('launchUrl') ?? '')
+  const [label, setLabel] = useState('Copy')
+  const site = URL.canParse(url) ? new URL(url).href : 'https://chrome.tapline.check/'
+  const command = `start chrome "${chromeArgs} ${site.replaceAll('$', '%24').replaceAll('`', '%60')}"`
+
+  const copy = async () => {
+    localStorage.setItem('launchUrl', url)
+    setLabel((await copyText(command)) ? 'Copied' : 'Copy failed')
+    setTimeout(() => setLabel('Copy'), 1500)
+  }
+
+  return (
+    <section>
+      <h2>Browser</h2>
+      <p>Tapline runs on another computer, so it cannot open Chrome here. Paste this into PowerShell on your PC to open a separate Chrome window connected to Tapline.</p>
+      <div className="launch">
+        <label>Website address (optional)
+          <input type="url" placeholder="https://example.com" value={url} onChange={(ev) => setUrl(ev.target.value)} />
+        </label>
+      </div>
+      <div className="tunnel-command">
+        <code>{command}</code>
+        <button type="button" className="action" onClick={copy}>{label}</button>
+      </div>
+      <p className="foot">Requests to localhost are not captured this way. To capture them, open your site with your PC's network address, or run Tapline on your PC.</p>
+    </section>
+  )
 }
 
 export default function Devices({ port, addresses }: { port?: number; addresses: string[] }) {
